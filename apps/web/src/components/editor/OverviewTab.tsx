@@ -675,14 +675,14 @@ export default function OverviewTab({
                                     {book.aiSettings?.apiKey
                                         ? t(
                                               {
-                                                  de: "Aktiviert und bereit auf dem Modell {{model}}.",
-                                                  en: "Activated and running on model {{model}}.",
+                                                  de: "{{model}}",
+                                                  en: "{{model}}",
                                               },
                                               { model: book.aiSettings.model },
                                           )
                                         : t({
-                                              de: "Noch nicht konfiguriert. Aktiviere deinen Schreibpartner in den Einstellungen.",
-                                              en: "Not configured yet. Enable your co-author helper in settings.",
+                                              de: "Nicht konfiguriert",
+                                              en: "Not configured",
                                           })}
                                 </p>
                             </div>

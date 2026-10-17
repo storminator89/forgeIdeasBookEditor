@@ -7,14 +7,12 @@ import {
     Dialog,
     DialogContent,
     DialogTitle,
-    DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -156,17 +154,7 @@ export default function PlotPointForm({
                                               en: "New plot point",
                                           })}
                                 </DialogTitle>
-                                <DialogDescription>
-                                    {isEditing
-                                        ? t({
-                                              de: "Bearbeite die Details dieses Handlungspunkts.",
-                                              en: "Edit the details of this plot point.",
-                                          })
-                                        : t({
-                                              de: "Erstelle einen neuen Handlungspunkt für deine Geschichte.",
-                                              en: "Create a new plot point for your story.",
-                                          })}
-                                </DialogDescription>
+
                             </div>
                             <Button
                                 variant="ghost"

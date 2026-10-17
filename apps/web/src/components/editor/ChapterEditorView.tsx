@@ -1429,12 +1429,7 @@ export default function ChapterEditorView({
                   })}
                 </p>
               )}
-              <p className="text-[10px] font-sans text-muted-foreground leading-relaxed italic text-center mt-2.5">
-                {t({
-                  de: "ℹ️ Die KI nutzt automatisch alle vorherigen Kapitelzusammenfassungen als Kontext.",
-                  en: "ℹ️ The AI automatically uses all previous chapter summaries as context.",
-                })}
-              </p>
+
             </div>
 
             {/* Generated Text or Streaming Preview */}

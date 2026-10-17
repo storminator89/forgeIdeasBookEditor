@@ -23,6 +23,8 @@ This repository is a pnpm workspace for the AI-Bucherstellung app. Use these not
 Use TypeScript/TSX with ES modules and strict type checking. Follow the existing formatting in each file (double quotes, semicolons, and grouped imports are common). In `apps/web`, prefer the `@/*` path alias for local imports. Component files are `PascalCase.tsx`, while Next.js route files use `page.tsx` and `route.ts`.
 
 ## Testing Guidelines
+Run `pnpm test:security` for dependency security regressions (Node's built-in test runner). Run `pnpm audit` separately to check current advisories, including dependencies without published fixes.
+
 Run `pnpm --filter web test:history` for the local chapter history tests (Node's built-in test runner, no additional dependencies). There are no coverage requirements. At minimum, run `pnpm check-types` and perform manual UI checks for the affected routes. If you add a test framework, include scripts and document it here.
 
 ## Commit & Pull Request Guidelines

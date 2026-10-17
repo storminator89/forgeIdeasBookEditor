@@ -312,12 +312,7 @@ export default function GlobalSearch({
                                         { query },
                                     )}
                                 </p>
-                                <p className="text-sm mt-1">
-                                    {t({
-                                        de: "Versuche einen anderen Suchbegriff",
-                                        en: "Try another search term",
-                                    })}
-                                </p>
+
                             </div>
                         ) : results.length === 0 && query.length < 2 ? (
                             <div className="py-12 text-center text-muted-foreground">

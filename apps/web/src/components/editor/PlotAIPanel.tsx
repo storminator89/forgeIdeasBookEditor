@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { Loader2, Sparkles, Plus, Check, X, Map } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
 type PlotPoint = {
@@ -127,12 +127,7 @@ export default function PlotAIPanel({
                     <Sparkles className="h-5 w-5 text-amber-500" />
                     {t({ de: "KI-Plot-Assistent", en: "AI plot assistant" })}
                 </CardTitle>
-                <CardDescription>
-                    {t({
-                        de: "Beschreibe eine Szene oder Wendung - die KI füllt die Details aus.",
-                        en: "Describe a scene or twist - the AI fills in the details.",
-                    })}
-                </CardDescription>
+
             </CardHeader>
             <CardContent className="space-y-4">
                 {!preview ? (

@@ -254,7 +254,7 @@ export default function CharacterRelationModal({
                         <div className="text-center py-8 text-muted-foreground">
                             <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
                             <p>Keine anderen Charaktere verfügbar.</p>
-                            <p className="text-sm">Erstelle weitere Charaktere, um Beziehungen zu definieren.</p>
+
                         </div>
                     )}
 

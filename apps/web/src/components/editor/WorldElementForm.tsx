@@ -7,14 +7,12 @@ import {
     Dialog,
     DialogContent,
     DialogTitle,
-    DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -246,12 +244,7 @@ export default function WorldElementForm({
                                               en: "New world element",
                                           })}
                                 </DialogTitle>
-                                <DialogDescription>
-                                    {t({
-                                        de: "Erweitere deine Welt mit Orten, Gegenständen und mehr.",
-                                        en: "Expand your world with locations, items, and more.",
-                                    })}
-                                </DialogDescription>
+
                             </div>
                             <Button
                                 variant="ghost"
@@ -293,18 +286,7 @@ export default function WorldElementForm({
                                     )}
                                 </Button>
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-2 flex items-center gap-1">
-                                <Sparkles className="h-3 w-3 inline text-purple-500" />
-                                {isEditing
-                                    ? t({
-                                          de: "KI kann die Beschreibung verbessern.",
-                                          en: "AI can improve the description.",
-                                      })
-                                    : t({
-                                          de: "KI kann Name und Beschreibung vorschlagen.",
-                                          en: "AI can suggest name and description.",
-                                      })}
-                            </p>
+
                         </div>
 
                         <div className="space-y-4">

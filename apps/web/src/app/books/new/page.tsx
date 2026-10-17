@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -199,44 +198,21 @@ export default function NewBookPage() {
                     {t({ de: "Zur Bibliothek", en: "Back to library" })}
                 </Link>
                 <div className="creation-intro">
-                    <span className="page-eyebrow">
-                        A BLANK PAGE. INFINITE POSSIBILITIES.
-                    </span>
-                    <h1>
-                        {t({
-                            de: "Was ist deine nächste",
-                            en: "What's your next",
-                        })}
-                        <br />
-                        <span>
-                            {t({ de: "große Geschichte?", en: "great story?" })}
-                        </span>
-                    </h1>
-                    <p>
-                        {t({
-                            de: "Eine erste Idee, ein leeres Blatt oder ein fertiger Entwurf – finde deinen Einstieg. Den Rest schreibst du.",
-                            en: "A first idea, a blank page or an existing draft — find your starting point. You write the rest.",
-                        })}
-                    </p>
+                    <h1>{t({ de: "Neues Buch", en: "New book" })}</h1>
+
                 </div>
                 <div className="creation-options">
                     <section className="creation-option creation-ai">
-                        <span className="creation-number">01 / CO-CREATE</span>
                         <span className="creation-option-icon">
                             <Sparkles size={28} />
                         </span>
                         <h2>
                             {t({
-                                de: "Eine Idee. Viele Möglichkeiten.",
-                                en: "One idea. Endless possibilities.",
+                                de: "KI Story-Wizard",
+                                en: "AI story wizard",
                             })}
                         </h2>
-                        <p>
-                            {t({
-                                de: "Entwickle mit dem KI Story-Wizard deine Figuren, Handlung und Welt. Deine Kreativität gibt die Richtung vor.",
-                                en: "Develop your characters, plot and world with the AI story wizard. Your creativity sets the direction.",
-                            })}
-                        </p>
+
                         <div className="creation-option-footer">
                             {loadingSettings ? (
                                 <span className="flex items-center gap-2 text-xs">
@@ -268,12 +244,6 @@ export default function NewBookPage() {
                                 </>
                             ) : (
                                 <>
-                                    <span className="creation-hint">
-                                        {t({
-                                            de: "Verbinde zuerst deinen KI-Anbieter.",
-                                            en: "Connect your AI provider first.",
-                                        })}
-                                    </span>
                                     <Link
                                         href="/settings"
                                         className="creation-settings-link"
@@ -293,30 +263,18 @@ export default function NewBookPage() {
                         className="creation-option creation-manual"
                         onClick={() => setMode("manual")}
                     >
-                        <span className="creation-number">02 / WRITE</span>
                         <span className="creation-option-icon">
                             <PenTool size={28} />
                         </span>
                         <h2>
                             {t({
-                                de: "Dein Buch. Deine Regeln.",
-                                en: "Your book. Your rules.",
+                                de: "Leeres Buch",
+                                en: "Blank book",
                             })}
                         </h2>
-                        <p>
-                            {t({
-                                de: "Starte mit einem leeren Projekt. Plane in deinem Tempo und lass Wort für Wort deine Geschichte entstehen.",
-                                en: "Start with a blank project. Plan at your own pace and let your story unfold word by word.",
-                            })}
-                        </p>
-                        <span className="creation-option-footer">
-                            <span className="creation-option-action">
-                                {t({
-                                    de: "Mit leerem Buch starten",
-                                    en: "Start with a blank book",
-                                })}
-                                <ArrowUpRight size={16} />
-                            </span>
+
+                        <span className="creation-option-footer" aria-hidden="true">
+                            <ArrowUpRight size={18} />
                         </span>
                     </button>
                     <button
@@ -324,41 +282,22 @@ export default function NewBookPage() {
                         className="creation-option creation-import"
                         onClick={() => setMode("import")}
                     >
-                        <span className="creation-number">
-                            03 / BRING YOUR STORY
-                        </span>
                         <span className="creation-option-icon">
                             <Upload size={28} />
                         </span>
                         <h2>
                             {t({
-                                de: "Schon mittendrin?",
-                                en: "Already in the middle?",
+                                de: "Manuskript importieren",
+                                en: "Import manuscript",
                             })}
                         </h2>
-                        <p>
-                            {t({
-                                de: "Bring dein Manuskript mit. Importiere DOCX, TXT oder Markdown – die Kapitelaufteilung übernehmen wir.",
-                                en: "Bring your manuscript. Import DOCX, TXT or Markdown — we'll take care of splitting chapters.",
-                            })}
-                        </p>
-                        <span className="creation-option-footer">
-                            <span className="creation-option-action">
-                                {t({
-                                    de: "Manuskript importieren",
-                                    en: "Import manuscript",
-                                })}
-                                <ArrowUpRight size={16} />
-                            </span>
+
+                        <span className="creation-option-footer" aria-hidden="true">
+                            <ArrowUpRight size={18} />
                         </span>
                     </button>
                 </div>
-                <p className="creation-bottom-note">
-                    {t({
-                        de: "Vom ersten Satz bis zum letzten Kapitel. Alles an einem Ort.",
-                        en: "From the first sentence to the last chapter. All in one place.",
-                    })}
-                </p>
+
             </main>
         );
     }
@@ -375,16 +314,10 @@ export default function NewBookPage() {
                     {t({ de: "Zurück zur Auswahl", en: "Back to selection" })}
                 </button>
 
-                <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
+                <h1 className="text-3xl font-bold mb-8 flex items-center gap-3">
                     <Sparkles className="h-8 w-8 text-purple-500" />
                     {t({ de: "KI Story-Wizard", en: "AI story wizard" })}
                 </h1>
-                <p className="text-muted-foreground mb-8">
-                    {t({
-                        de: "Lass die KI dir helfen, deine Geschichte zu entwickeln.",
-                        en: "Let AI help you develop your story.",
-                    })}
-                </p>
 
                 <StoryWizard onCancel={() => setMode("select")} />
             </div>
@@ -421,12 +354,7 @@ export default function NewBookPage() {
                                         en: "Import work",
                                     })}
                                 </CardTitle>
-                                <CardDescription>
-                                    {t({
-                                        de: "Lade dein bestehendes Werk hoch und wir teilen es automatisch in Kapitel auf.",
-                                        en: "Upload your existing work and we'll automatically split it into chapters.",
-                                    })}
-                                </CardDescription>
+
                             </div>
                         </div>
                     </CardHeader>
@@ -574,42 +502,7 @@ export default function NewBookPage() {
                                             setImportTitle(e.target.value)
                                         }
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        {t({
-                                            de: "Wird aus dem Dateinamen übernommen, kann aber angepasst werden.",
-                                            en: "Taken from the filename, but can be adjusted.",
-                                        })}
-                                    </p>
-                                </div>
 
-                                {/* Info Box */}
-                                <div className="p-4 rounded-lg bg-muted/50 text-sm space-y-2">
-                                    <p className="font-medium">
-                                        {t({
-                                            de: "Automatische Kapitelaufteilung:",
-                                            en: "Automatic chapter splitting:",
-                                        })}
-                                    </p>
-                                    <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-                                        <li>
-                                            {t({
-                                                de: "Kapitel werden anhand von Überschriften erkannt",
-                                                en: "Chapters are detected by headings",
-                                            })}
-                                        </li>
-                                        <li>
-                                            {t({
-                                                de: 'Auch "Kapitel X" / "Chapter X" werden erkannt',
-                                                en: 'Also recognizes "Kapitel X" / "Chapter X"',
-                                            })}
-                                        </li>
-                                        <li>
-                                            {t({
-                                                de: "Formatierung (Fett, Kursiv) wird beibehalten",
-                                                en: "Formatting (bold, italic) is preserved",
-                                            })}
-                                        </li>
-                                    </ul>
                                 </div>
 
                                 {/* Actions */}
@@ -661,12 +554,7 @@ export default function NewBookPage() {
                             en: "Create a new book",
                         })}
                     </CardTitle>
-                    <CardDescription>
-                        {t({
-                            de: "Gib deinem Buchprojekt einen Namen und optional weitere Details.",
-                            en: "Give your book project a name and optional details.",
-                        })}
-                    </CardDescription>
+
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleSubmit} className="space-y-6">

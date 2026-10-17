@@ -24,7 +24,6 @@ import {
     CardContent,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from "@/components/ui/card";
 import {
     DropdownMenu,
@@ -135,12 +134,7 @@ export default function WorldTab({
                                 en: "World Building Dashboard",
                             })}
                         </CardTitle>
-                        <CardDescription className="text-xs font-sans text-muted-foreground">
-                            {t({
-                                de: "Verwalte die Lore, Orte und Gegenstände deiner Welt.",
-                                en: "Manage the lore, locations, and items of your world.",
-                            })}
-                        </CardDescription>
+
                     </CardHeader>
                     <CardContent className="relative z-10 pt-0">
                         <div className="flex flex-wrap gap-3 mt-2">
@@ -247,12 +241,7 @@ export default function WorldTab({
                                 en: "No elements found",
                             })}
                         </h3>
-                        <p className="text-muted-foreground text-xs font-sans italic max-w-xs mt-2 mb-6 leading-relaxed">
-                            {t({
-                                de: "Es gibt keine Weltelemente, die deiner Suche oder dem Filter entsprechen.",
-                                en: "There are no world elements matching your search or filter.",
-                            })}
-                        </p>
+
                         {activeFilter !== "all" || searchQuery ? (
                             <Button
                                 variant="outline"

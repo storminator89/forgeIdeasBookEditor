@@ -4,12 +4,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
   BookOpen,
   Feather,
   Plus,
   Settings,
-  Sparkles,
 } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
 import { cn } from "@/lib/utils";
@@ -35,9 +33,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
               <strong>
                 {t({ de: "Mein Schreibstudio", en: "My writing studio" })}
               </strong>
-              <span>
-                {t({ de: "Platz für große Ideen", en: "Room for big ideas" })}
-              </span>
             </div>
           </div>
           <span className="sidebar-eyebrow">WORKSPACE</span>
@@ -73,33 +68,6 @@ export default function WorkspaceShell({ children }: { children: ReactNode }) {
               {t({ de: "Einstellungen", en: "Settings" })}
             </Link>
           </nav>
-          <div className="sidebar-note">
-            <Sparkles size={22} />
-            <h3>
-              {t({
-                de: "Deine Idee. Dein nächstes Buch.",
-                en: "Your idea. Your next book.",
-              })}
-            </h3>
-            <p>
-              {t({
-                de: "Entwickle Figuren, erschaffe Welten und finde deinen Schreibflow.",
-                en: "Develop characters, build worlds and find your writing flow.",
-              })}
-            </p>
-            <Link href="/books/new">
-              {t({
-                de: "Idee zum Leben erwecken",
-                en: "Bring an idea to life",
-              })}
-              <ArrowUpRight size={15} />
-            </Link>
-          </div>
-          <div className="sidebar-footer">
-            <span className="status-dot" />
-            {t({ de: "Dein kreativer Freiraum", en: "Your creative space" })}
-            <span>FORGE / 01</span>
-          </div>
         </aside>
       )}
       <div id="main-content" className="workspace-content" tabIndex={-1}>

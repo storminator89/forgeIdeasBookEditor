@@ -5,7 +5,7 @@ import { Loader2, Eye, EyeOff, Save, Sparkles, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
 type AISettings = {
@@ -139,25 +139,18 @@ export default function AISettingsForm({
                         <Sparkles className="h-5 w-5" />
                         {t({ de: "API-Konfiguration", en: "API configuration" })}
                     </CardTitle>
-                    <CardDescription>
-                        {t({ de: "Konfiguriere die Verbindung zu deiner KI-API.", en: "Configure the connection to your AI API." })}
-                    </CardDescription>
+
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {/* API Endpoint */}
                     <div className="space-y-2">
-                        <label className="text-sm font-medium">{t({ de: "API-Endpunkt", en: "API endpoint" })}</label>
+                        <label className="text-sm font-medium">{t({ de: "API-Endpunkt (OpenAI-kompatibel)", en: "API endpoint (OpenAI compatible)" })}</label>
                         <Input
                             value={apiEndpoint}
                             onChange={(e) => setApiEndpoint(e.target.value)}
                             placeholder="https://api.openai.com/v1"
                         />
-                        <p className="text-xs text-muted-foreground">
-                            {t({
-                                de: "OpenAI-kompatible API-URL (z.B. OpenAI, Anthropic via Proxy, lokale LLMs)",
-                                en: "OpenAI-compatible API URL (e.g., OpenAI, Anthropic via proxy, local LLMs)",
-                            })}
-                        </p>
+
                     </div>
 
                     {/* API Key */}
@@ -187,8 +180,8 @@ export default function AISettingsForm({
                         {hasExistingKey && (
                             <p className="text-xs text-green-600 dark:text-green-400">
                                 {t({
-                                    de: "? API-Schlüssel konfiguriert. Leer lassen, um den bestehenden beizubehalten.",
-                                    en: "? API key configured. Leave empty to keep the existing one.",
+                                    de: "Schlüssel gespeichert. Leer lassen zum Beibehalten.",
+                                    en: "Key saved. Leave blank to keep it.",
                                 })}
                             </p>
                         )}
@@ -241,15 +234,12 @@ export default function AISettingsForm({
                         {modelsError && (
                             <p className="text-xs text-destructive">{modelsError}</p>
                         )}
-                        <p className="text-xs text-muted-foreground">
-                            {availableModels.length > 0
-                                ? t({ de: "Oder gib einen benutzerdefinierten Modellnamen ein:", en: "Or enter a custom model name:" })
-                                : t({ de: "Klicke auf \"Modelle laden\" um verfügbare Modelle vom Endpunkt zu laden, oder gib einen Modellnamen ein:", en: "Click \"Load models\" to fetch available models from the endpoint, or enter a model name:" })}
-                        </p>
+
                         <Input
                             value={model}
                             onChange={(e) => setModel(e.target.value)}
-                            placeholder="gpt-4o-mini"
+                            aria-label={t({ de: "Eigener Modellname", en: "Custom model name" })}
+                                    placeholder="gpt-4o-mini"
                         />
                     </div>
                 </CardContent>
@@ -258,9 +248,7 @@ export default function AISettingsForm({
             <Card>
                 <CardHeader>
                     <CardTitle>{t({ de: "Generierungseinstellungen", en: "Generation settings" })}</CardTitle>
-                    <CardDescription>
-                        {t({ de: "Passe die Parameter für die Textgenerierung an.", en: "Adjust the parameters for text generation." })}
-                    </CardDescription>
+
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {/* Temperature */}
@@ -280,8 +268,8 @@ export default function AISettingsForm({
                         />
                         <p className="text-xs text-muted-foreground">
                             {t({
-                                de: "Niedrig = deterministische Antworten, Hoch = kreativer/zufälliger",
-                                en: "Low = deterministic responses, High = more creative/random",
+                                de: "Präzise → Kreativ",
+                                en: "Precise → Creative",
                             })}
                         </p>
                     </div>
@@ -301,39 +289,27 @@ export default function AISettingsForm({
                             onChange={(e) => setMaxTokens(parseInt(e.target.value))}
                             className="w-full"
                         />
-                        <p className="text-xs text-muted-foreground">
-                            {t({ de: "Maximale Länge der generierten Antwort", en: "Maximum length of the generated response" })}
-                        </p>
+
                     </div>
                 </CardContent>
             </Card>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>{t({ de: "System-Prompt", en: "System prompt" })}</CardTitle>
-                    <CardDescription>
-                        {t({
-                            de: "Optionaler Basis-Prompt der bei jeder Generierung verwendet wird.",
-                            en: "Optional base prompt used for every generation.",
-                        })}
-                    </CardDescription>
+                    <CardTitle>{t({ de: "System-Prompt (optional)", en: "System prompt (optional)" })}</CardTitle>
+
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <textarea
                         value={systemPrompt}
                         onChange={(e) => setSystemPrompt(e.target.value)}
                         placeholder={t({
-                            de: "Du bist ein kreativer Schriftsteller, der beim Schreiben eines Buches hilft...",
-                            en: "You are a creative writer who helps with writing a book...",
+                            de: "Eigene Anweisungen für die KI …",
+                            en: "Custom instructions for AI …",
                         })}
                         className="w-full min-h-[150px] px-3 py-2 rounded-md border border-input bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-ring"
                     />
-                    <p className="text-xs text-muted-foreground">
-                        {t({
-                            de: "Leer lassen für den Standard-Prompt. Buch-Kontext wird automatisch hinzugefügt.",
-                            en: "Leave empty for the default prompt. Book context is added automatically.",
-                        })}
-                    </p>
+
                 </CardContent>
             </Card>
 

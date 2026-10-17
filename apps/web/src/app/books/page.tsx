@@ -14,7 +14,6 @@ import {
   Loader2,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Users,
   X,
@@ -180,22 +179,13 @@ export default function BooksPage() {
     <main className="library-page">
       <div className="page-heading">
         <div>
-          <div className="page-eyebrow">
-            <span className="status-dot" />
-            YOUR NEXT CHAPTER
-          </div>
           <h1>
             {t({
-              de: "Deine Geschichten beginnen hier.",
-              en: "Your stories start here.",
+              de: "Bibliothek",
+              en: "Library",
             })}
           </h1>
-          <p>
-            {t({
-              de: "Große Ideen verdienen einen Ort, an dem sie wachsen können.",
-              en: "Great ideas deserve a place to grow.",
-            })}
-          </p>
+
         </div>
         <Link
           href="/books/new"
@@ -206,76 +196,15 @@ export default function BooksPage() {
         </Link>
       </div>
 
-      <section className="library-hero" aria-labelledby="hero-heading">
-        <div className="hero-copy">
-          <span className="hero-kicker">
-            <Sparkles size={14} />
-            {t({
-              de: "VON DER IDEE ZUM MANUSKRIPT",
-              en: "FROM IDEA TO MANUSCRIPT",
-            })}
-          </span>
-          <h2 id="hero-heading">
-            {t({ de: "Eine Idee ist erst", en: "An idea is just" })}
-            <br />
-            <span>{t({ de: "der Anfang.", en: "the beginning." })}</span>
-          </h2>
-          <p>
-            {t({
-              de: "Erschaffe Welten. Gib Figuren eine Stimme. Schreib das Buch, das nur du schreiben kannst.",
-              en: "Build worlds. Give characters a voice. Write the book only you can write.",
-            })}
-          </p>
-          <Link
-            href={
-              latestBook ? (`/books/${latestBook.id}` as Route) : "/books/new"
-            }
-            className="hero-action"
-          >
-            {latestBook
-              ? t({ de: "Weiterschreiben", en: "Keep writing" })
-              : t({
-                  de: "Dein erstes Kapitel",
-                  en: "Start your first chapter",
-                })}
-            <ArrowUpRight size={18} />
+      {latestBook && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/40 bg-card/50 p-5 mb-6">
+          <h2 className="font-semibold">{latestBook.title}</h2>
+          <Link href={`/books/${latestBook.id}` as Route} className={buttonVariants({ variant: "outline" })}>
+            {t({ de: "Weiterschreiben", en: "Keep writing" })}
+            <ArrowUpRight size={16} />
           </Link>
-          <span className="hero-footnote">
-            {latestBook
-              ? latestBook.title
-              : t({
-                  de: "Deine Geschichte. Dein Tempo. Dein Studio.",
-                  en: "Your story. Your pace. Your studio.",
-                })}
-          </span>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="hero-art-ring" />
-          <BookCover
-            title={t({ de: "Zwischen den Sternen", en: "Between the stars" })}
-            genre="SCIENCE FICTION"
-            className="hero-book hero-book-back"
-            decorative
-          />
-          <BookCover
-            title={t({
-              de: "Alles, was noch kommt",
-              en: "All that lies ahead",
-            })}
-            genre="A NEW STORY"
-            className="hero-book hero-book-front"
-            decorative
-          />
-          <span className="hero-art-caption">
-            <span />
-            MADE OF IDEAS.
-          </span>
-          <Sparkles className="hero-spark" size={30} />
-        </div>
-        <span className="hero-index" aria-hidden="true">
-          01 — CREATE SOMETHING GREAT
-        </span>
-      </section>
+        </section>
+      )}
 
       <div
         className="library-stats"
@@ -294,15 +223,15 @@ export default function BooksPage() {
           {
             icon: FileText,
             value: totals.chapters,
-            label: t({ de: "Kapitel voller Ideen", en: "Chapters of ideas" }),
+            label: t({ de: "Kapitel", en: "Chapters" }),
             tone: "violet",
           },
           {
             icon: Users,
             value: totals.characters,
             label: t({
-              de: "Charaktere mit Geschichte",
-              en: "Characters with a story",
+              de: "Charaktere",
+              en: "Characters",
             }),
             tone: "peach",
           },
@@ -332,15 +261,10 @@ export default function BooksPage() {
         <div className="collection-heading">
           <div>
             <h2 id="collection-heading">
-              {t({ de: "Deine Bibliothek", en: "Your library" })}
+              {t({ de: "Buchprojekte", en: "Book projects" })}
               <span>{isLoading ? "…" : books.length}</span>
             </h2>
-            <p>
-              {t({
-                de: "Aus Gedanken werden Geschichten.",
-                en: "Where thoughts become stories.",
-              })}
-            </p>
+
           </div>
           <div
             className="view-switch"
@@ -462,12 +386,7 @@ export default function BooksPage() {
                 en: "Your library is currently unavailable.",
               })}
             </h3>
-            <p>
-              {t({
-                de: "Versuche es noch einmal, um deine Buchprojekte zu laden.",
-                en: "Try again to load your book projects.",
-              })}
-            </p>
+
             <Button onClick={() => void loadBooks()}>
               {t({ de: "Erneut versuchen", en: "Try again" })}
             </Button>
@@ -480,25 +399,15 @@ export default function BooksPage() {
             <h3>
               {books.length
                 ? t({
-                    de: "Noch keine passende Geschichte.",
-                    en: "No matching stories yet.",
+                    de: "Keine Ergebnisse.",
+                    en: "No results.",
                   })
                 : t({
-                    de: "Alles beginnt mit einer Idee.",
-                    en: "It all starts with an idea.",
+                    de: "Noch keine Bücher.",
+                    en: "No books yet.",
                   })}
             </h3>
-            <p>
-              {books.length
-                ? t({
-                    de: "Probiere einen anderen Suchbegriff oder setze die Filter zurück.",
-                    en: "Try another search term or reset your filters.",
-                  })
-                : t({
-                    de: "Starte ein leeres Buch, entwickle deine Idee mit KI oder importiere dein Manuskript.",
-                    en: "Start a blank book, develop your idea with AI or import your manuscript.",
-                  })}
-            </p>
+
             {books.length ? (
               <Button variant="outline" onClick={resetFilters}>
                 {t({ de: "Filter zurücksetzen", en: "Reset filters" })}
@@ -542,13 +451,7 @@ export default function BooksPage() {
                         t({ de: "Deine Geschichte", en: "Your story" })}
                     </span>
                     <h3>{book.title}</h3>
-                    <p>
-                      {book.description ||
-                        t({
-                          de: "Die nächste große Geschichte wartet auf dich.",
-                          en: "Your next great story is waiting for you.",
-                        })}
-                    </p>
+                    {book.description && <p>{book.description}</p>}
                     <div className="book-meta">
                       <span>
                         <FileText size={13} />
@@ -589,16 +492,11 @@ export default function BooksPage() {
               </span>
               <strong>
                 {t({
-                  de: "Platz für deine nächste Idee",
-                  en: "Room for your next idea",
+                  de: "Neues Buch",
+                  en: "New book",
                 })}
               </strong>
-              <p>
-                {t({
-                  de: "Ein neues Kapitel beginnt mit dir.",
-                  en: "A new chapter starts with you.",
-                })}
-              </p>
+
               <span className="add-book-action">
                 {t({ de: "Buch erstellen", en: "Create book" })}
                 <ArrowUpRight size={15} />
@@ -607,16 +505,6 @@ export default function BooksPage() {
           </div>
         )}
       </section>
-      <footer className="library-footer">
-        <span>FORGE STUDIO</span>
-        <span>
-          {t({
-            de: "Für Geschichten, die bleiben.",
-            en: "For stories that stay.",
-          })}
-        </span>
-        <FeatherIcon />
-      </footer>
       <Dialog
         open={Boolean(deleteBook)}
         onOpenChange={(open) => {

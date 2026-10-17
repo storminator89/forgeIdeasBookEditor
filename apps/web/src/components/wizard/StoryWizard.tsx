@@ -111,7 +111,7 @@ export default function StoryWizard({
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isCreating, setIsCreating] = useState(false);
-    
+
     // Rotating loading message index
     const [phraseIndex, setPhraseIndex] = useState(0);
 
@@ -297,7 +297,7 @@ export default function StoryWizard({
 
     return (
         <div className="space-y-10 max-w-4xl mx-auto py-4">
-            
+
             {/* Step Indicators - Glowing wax seals */}
             <div className="flex items-center justify-center gap-2 select-none">
                 {["idea", "questions", "generating", "review"].map((s, i) => {
@@ -355,12 +355,7 @@ export default function StoryWizard({
                                     <Sparkles className="h-6 w-6 text-chart-1 animate-pulse" />
                                     {t({ de: "Deine Geschichtsidee", en: "Your story idea" })}
                                 </CardTitle>
-                                <CardDescription className="font-serif text-muted-foreground text-sm leading-relaxed mt-1">
-                                    {t({
-                                        de: "Beschreibe dein Buchprojekt in wenigen Sätzen. Die KI wird daraus ein komplettes Universum strukturieren.",
-                                        en: "Describe your book project in a few sentences. The AI will weave a complete universe from it.",
-                                    })}
-                                </CardDescription>
+
                             </CardHeader>
                             <CardContent className="space-y-6 p-8">
                                 <div className="space-y-2.5">
@@ -427,12 +422,7 @@ export default function StoryWizard({
                                 <CardTitle className="font-serif font-black text-2xl text-foreground">
                                     {t({ de: "Noch ein paar Details...", en: "A few details..." })}
                                 </CardTitle>
-                                <CardDescription className="font-serif text-muted-foreground text-sm">
-                                    {t({
-                                        de: "Beantworte diese Fragen, damit die KI das Fundament optimal entwerfen kann.",
-                                        en: "Answer these questions so the AI can shape the foundations perfectly.",
-                                    })}
-                                </CardDescription>
+
                             </CardHeader>
                             <CardContent className="space-y-6 p-8">
                                 {questions.map((q) => (
@@ -494,7 +484,7 @@ export default function StoryWizard({
                         <Card className="paper-texture border border-border/40 shadow-xl rounded-2xl">
                             <CardContent className="flex flex-col items-center justify-center py-20 px-8 text-center relative overflow-hidden">
                                 <div className="ambient-glow-amber -top-20 -left-20 opacity-15" />
-                                
+
                                 {/* Pulsing wax seal loading ring */}
                                 <div className="relative mb-8">
                                     <div className="h-16 w-16 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
@@ -507,7 +497,7 @@ export default function StoryWizard({
                                 <h3 className="text-2xl font-serif font-black mb-3 text-foreground tracking-tight">
                                     {t({ de: "Das Schreibzimmer wird vorbereitet...", en: "Preparing the study..." })}
                                 </h3>
-                                
+
                                 {/* Typing rotating phrase snippet (WOW effect) */}
                                 <AnimatePresence mode="wait">
                                     <motion.p
@@ -553,7 +543,7 @@ export default function StoryWizard({
 
                             {/* Dossier Tabs: Grid representation */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                
+
                                 {/* Characters Dossier */}
                                 <Card className="glass-card border-border/40 shadow-md rounded-2xl flex flex-col justify-between overflow-hidden">
                                     <CardHeader className="pb-4 border-b border-border/20 bg-secondary/15 flex flex-row items-center gap-2.5">

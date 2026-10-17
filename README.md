@@ -208,6 +208,19 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 
 ## Häufige Probleme / Troubleshooting
 
+### Sicherheitsprüfungen / Security checks
+
+```bash
+pnpm audit
+pnpm test:security
+```
+
+Die Sicherheitstests prüfen unter anderem DOCX-Import, fehlerhafte XML-Daten, Cache-Regeln und das HTTP-/HTTPS-Proxyverhalten des Desktop-Downloaders. Das Lockfile darf die entfernten Pakete `braces`, `sprintf-js` und `shadcn` nicht erneut einführen.
+
+Die UI verwendet die lokal übernommene CSS-Datei `apps/web/src/styles/ui-primitives.css` mit beiliegender MIT-Lizenz. Das vollständige shadcn-CLI-Paket ist dafür nicht erforderlich. Die gezielten Overrides für Mammoths `argparse` und den `global-agent` des Electron-Downloaders entfernen die übrigen verwundbaren Abhängigkeiten.
+
+Die über pnpm verwalteten Dateien in `patches/` sichern zusätzlich die Cache-Regeln, passen Mammoth an die sichere XML-Parser-API an und erhalten TLS-Optionen beim HTTPS-Proxy-Tunnel. Bei Paketupdates diese Patches und die Regressionstests gemeinsam prüfen; die sichere XML-Parser-Version beibehalten.
+
 ### "no such table: global_settings"
 
 Die Datenbank existiert noch nicht oder ist leer. Führe aus:

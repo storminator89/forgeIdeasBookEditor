@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -202,15 +201,9 @@ export default function SettingsPage() {
                     {t({ de: "Zurück zur Übersicht", en: "Back to overview" })}
                 </Link>
 
-                <h1 className="text-2xl md:text-3xl font-sans font-semibold tracking-tight text-foreground mb-1">
-                    {t({ de: "Systemeinstellungen", en: "System Settings" })}
+                <h1 className="text-2xl md:text-3xl font-sans font-semibold tracking-tight text-foreground mb-6">
+                    {t({ de: "Einstellungen", en: "Settings" })}
                 </h1>
-                <p className="text-xs font-sans text-muted-foreground leading-relaxed mb-8 border-l border-border/30 pl-4">
-                    {t({
-                        de: "Zentrale KI-Konfiguration für alle Buchprojekte.",
-                        en: "Central AI configuration for all book projects.",
-                    })}
-                </p>
 
                 <div className="space-y-6">
                     {/* API Configuration Card */}
@@ -225,12 +218,7 @@ export default function SettingsPage() {
                                     en: "API configuration",
                                 })}
                             </CardTitle>
-                            <CardDescription className="text-xs font-sans text-muted-foreground/80">
-                                {t({
-                                    de: "Diese Einstellungen gelten für alle Bücher.",
-                                    en: "These settings apply to all books.",
-                                })}
-                            </CardDescription>
+
                         </CardHeader>
 
                         <CardContent className="space-y-5">
@@ -238,8 +226,8 @@ export default function SettingsPage() {
                             <div className="space-y-2">
                                 <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
                                     {t({
-                                        de: "API-Endpunkt",
-                                        en: "API endpoint",
+                                        de: "API-Endpunkt (OpenAI-kompatibel)",
+                                        en: "API endpoint (OpenAI compatible)",
                                     })}
                                 </label>
                                 <Input
@@ -250,12 +238,7 @@ export default function SettingsPage() {
                                     placeholder="https://api.openai.com/v1"
                                     className="rounded-xl bg-background/55 text-xs h-9.5 border-border/40  font-sans"
                                 />
-                                <p className="text-xs font-sans text-muted-foreground/75 leading-relaxed">
-                                    {t({
-                                        de: "ℹ️ OpenAI-kompatible API-URL (z.B. OpenAI, Anthropic via Proxy, lokale LLMs)",
-                                        en: "ℹ️ OpenAI-compatible API URL (e.g., OpenAI, Anthropic via proxy, local LLMs)",
-                                    })}
-                                </p>
+
                             </div>
 
                             {/* API Key */}
@@ -298,8 +281,8 @@ export default function SettingsPage() {
                                         ✓{" "}
                                         {t(
                                             {
-                                                de: "API-Schlüssel konfiguriert ({{key}}). Leer lassen, um den bestehenden beizubehalten.",
-                                                en: "API key configured ({{key}}). Leave empty to keep the existing one.",
+                                                de: "Schlüssel gespeichert. Leer lassen zum Beibehalten.",
+                                                en: "Key saved. Leave blank to keep it.",
                                             },
                                             { key: settings.apiKey ?? "" },
                                         )}
@@ -378,20 +361,11 @@ export default function SettingsPage() {
                                         {modelsError}
                                     </p>
                                 )}
-                                <p className="text-xs font-sans text-muted-foreground/75 leading-relaxed">
-                                    {availableModels.length > 0
-                                        ? t({
-                                              de: "Oder gib einen benutzerdefinierten Modellnamen ein:",
-                                              en: "Or enter a custom model name:",
-                                          })
-                                        : t({
-                                              de: 'ℹ️ Klicke auf "Modelle laden" um verfügbare Modelle vom Endpunkt zu laden, oder gib einen Modellnamen ein:',
-                                              en: 'Click "Load models" to fetch available models from the endpoint, or enter a model name:',
-                                          })}
-                                </p>
+
                                 <Input
                                     value={model}
                                     onChange={(e) => setModel(e.target.value)}
+                                    aria-label={t({ de: "Eigener Modellname", en: "Custom model name" })}
                                     placeholder="gpt-4o-mini"
                                     className="rounded-xl bg-background/55 text-xs h-9.5 border-border/40  font-sans"
                                 />
@@ -410,12 +384,7 @@ export default function SettingsPage() {
                                     en: "Generation settings",
                                 })}
                             </CardTitle>
-                            <CardDescription className="text-xs font-sans text-muted-foreground/80">
-                                {t({
-                                    de: "Passe die Parameter für die Textgenerierung an.",
-                                    en: "Adjust the parameters for text generation.",
-                                })}
-                            </CardDescription>
+
                         </CardHeader>
 
                         <CardContent className="space-y-6">
@@ -447,8 +416,8 @@ export default function SettingsPage() {
                                 />
                                 <p className="text-xs font-sans text-muted-foreground/75 leading-relaxed">
                                     {t({
-                                        de: "ℹ️ Niedrig = deterministische Antworten, Hoch = kreativer/zufälliger",
-                                        en: "ℹ️ Low = deterministic responses, High = more creative/random",
+                                        de: "Präzise → Kreativ",
+                                        en: "Precise → Creative",
                                     })}
                                 </p>
                             </div>
@@ -477,12 +446,7 @@ export default function SettingsPage() {
                                     }
                                     className="w-full accent-primary bg-secondary/50 rounded-lg h-1 cursor-pointer"
                                 />
-                                <p className="text-xs font-sans text-muted-foreground/75 leading-relaxed">
-                                    {t({
-                                        de: "ℹ️ Maximale Länge der generierten Antwort",
-                                        en: "Maximum length of the generated response",
-                                    })}
-                                </p>
+
                             </div>
                         </CardContent>
                     </Card>
@@ -494,16 +458,11 @@ export default function SettingsPage() {
                         <CardHeader className="pb-4">
                             <CardTitle className="text-sm font-sans font-semibold text-foreground">
                                 {t({
-                                    de: "System-Prompt",
-                                    en: "System prompt",
+                                    de: "System-Prompt (optional)",
+                                    en: "System prompt (optional)",
                                 })}
                             </CardTitle>
-                            <CardDescription className="text-xs font-sans text-muted-foreground/80">
-                                {t({
-                                    de: "Optionaler Basis-Prompt der bei jeder Generierung verwendet wird.",
-                                    en: "Optional base prompt used for every generation.",
-                                })}
-                            </CardDescription>
+
                         </CardHeader>
 
                         <CardContent className="space-y-3">
@@ -513,17 +472,12 @@ export default function SettingsPage() {
                                     setSystemPrompt(e.target.value)
                                 }
                                 placeholder={t({
-                                    de: "Du bist ein kreativer Schriftsteller, der beim Schreiben eines Buches hilft...",
-                                    en: "You are a creative writer who helps with writing a book...",
+                                    de: "Eigene Anweisungen für die KI …",
+                                    en: "Custom instructions for AI …",
                                 })}
                                 className="w-full min-h-[140px] px-3 py-2.5 rounded-xl border border-border/40 bg-background/55 text-xs font-sans resize-none focus:outline-none focus:ring-1 focus:ring-primary/45 leading-relaxed "
                             />
-                            <p className="text-xs font-sans text-muted-foreground/75 leading-relaxed">
-                                {t({
-                                    de: "ℹ️ Leer lassen für den Standard-Prompt. Buch-Kontext wird automatisch hinzugefügt.",
-                                    en: "ℹ️ Leave empty for the default prompt. Book context is added automatically.",
-                                })}
-                            </p>
+
                         </CardContent>
                     </Card>
 

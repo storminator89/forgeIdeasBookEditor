@@ -46,12 +46,6 @@ export default function ContinueWriting({
         <PenLine size={19} />
       </span>
       <div>
-        <span>
-          {t({
-            de: "Zurück in deinen Schreibflow",
-            en: "Back to your writing flow",
-          })}
-        </span>
         <strong>
           {t(
             { de: "Kapitel {{number}}", en: "Chapter {{number}}" },

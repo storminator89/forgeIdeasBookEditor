@@ -26,13 +26,6 @@ export default function Header() {
             <span className="brand-beta">BETA</span>
           </span>
         </Link>
-        <div className="header-context">
-          <span className="status-dot" />
-          {t({
-            de: "Ein guter Tag für eine neue Geschichte.",
-            en: "A good day for a new story.",
-          })}
-        </div>
         <nav
           className="header-mobile-nav"
           aria-label={t({ de: "Hauptnavigation", en: "Main navigation" })}

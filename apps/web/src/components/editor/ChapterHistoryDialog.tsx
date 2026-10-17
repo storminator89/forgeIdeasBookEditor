@@ -92,8 +92,8 @@ export default function ChapterHistoryDialog({
           <DialogTitle>{t({ de: "Textstände", en: "Snapshots" })}</DialogTitle>
           <DialogDescription>
             {t({
-              de: "Bis zu 10 Stände auf diesem Gerät. Automatisch höchstens alle 5 Minuten, oder bewusst per Klick.",
-              en: "Up to 10 snapshots on this device. Automatically at most every 5 minutes, or manually.",
+              de: "Bis zu 10 Textstände · nur auf diesem Gerät",
+              en: "Up to 10 snapshots · on this device only",
             })}
           </DialogDescription>
         </DialogHeader>

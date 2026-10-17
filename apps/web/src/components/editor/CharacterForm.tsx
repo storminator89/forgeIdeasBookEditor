@@ -7,14 +7,12 @@ import {
     Dialog,
     DialogContent,
     DialogTitle,
-    DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -208,17 +206,7 @@ export default function CharacterForm({
                                               en: "New character",
                                           })}
                                 </DialogTitle>
-                                <DialogDescription>
-                                    {isEditing
-                                        ? t({
-                                              de: "Bearbeite die Details dieses Charakters.",
-                                              en: "Edit this character's details.",
-                                          })
-                                        : t({
-                                              de: "Erstelle einen neuen Charakter für dein Buch.",
-                                              en: "Create a new character for your book.",
-                                          })}
-                                </DialogDescription>
+
                             </div>
                             <Button
                                 variant="ghost"

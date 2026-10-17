@@ -20,7 +20,7 @@ import {
     X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
 
@@ -130,9 +130,7 @@ export default function ConsistencyCheckPanel({ bookId, onNavigateToChapter }: P
                         </div>
                         <div>
                             <CardTitle className="text-lg">{t({ de: "Konsistenzprüfung", en: "Consistency check" })}</CardTitle>
-                            <CardDescription>
-                                {t({ de: "KI-basierte Analyse auf Widersprüche und Logikfehler", en: "AI-based analysis for inconsistencies and logic errors" })}
-                            </CardDescription>
+
                         </div>
                     </div>
                     <Button
@@ -185,7 +183,7 @@ export default function ConsistencyCheckPanel({ bookId, onNavigateToChapter }: P
                     <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                         <Loader2 className="h-8 w-8 animate-spin mb-4" />
                         <p className="font-medium">{t({ de: "Analysiere dein Buch...", en: "Analyzing your book..." })}</p>
-                        <p className="text-sm">{t({ de: "Dies kann je nach Buchlänge einige Sekunden dauern.", en: "This can take a few seconds depending on book length." })}</p>
+
                     </div>
                 )}
 
@@ -344,12 +342,7 @@ export default function ConsistencyCheckPanel({ bookId, onNavigateToChapter }: P
                     <div className="flex flex-col items-center justify-center py-8 text-center">
                         <FileSearch className="h-12 w-12 text-muted-foreground/50 mb-4" />
                         <h3 className="font-semibold mb-1">{t({ de: "Noch keine Prüfung durchgeführt", en: "No check run yet" })}</h3>
-                        <p className="text-muted-foreground text-sm max-w-md mb-4">
-                            {t({
-                                de: "Klicke auf \"Jetzt prüfen\", um dein Buch auf Widersprüche und Inkonsistenzen zu analysieren.",
-                                en: "Click \"Check now\" to analyze your book for inconsistencies.",
-                            })}
-                        </p>
+
                     </div>
                 )}
             </CardContent>

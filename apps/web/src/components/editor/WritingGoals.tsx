@@ -85,14 +85,8 @@ export default function WritingGoals({
         <Target size={20} />
         <div>
           <strong>
-            {t({ de: "Wort für Wort voran.", en: "One word at a time." })}
+            {t({ de: "Schreibziele", en: "Writing goals" })}
           </strong>
-          <span>
-            {t({
-              de: "Deine Schreibziele auf diesem Gerät",
-              en: "Your writing goals on this device",
-            })}
-          </span>
         </div>
         <Button variant="ghost" size="sm" onClick={openSettings}>
           {t({ de: "Ziele setzen", en: "Set goals" })}
@@ -145,14 +139,14 @@ export default function WritingGoals({
           <DialogHeader>
             <DialogTitle>
               {t({
-                de: "Dein Rhythmus. Deine Ziele.",
-                en: "Your rhythm. Your goals.",
+                de: "Schreibziele",
+                en: "Writing goals",
               })}
             </DialogTitle>
             <DialogDescription>
               {t({
-                de: "Setze dir erreichbare Ziele. Der Tagesfortschritt zählt den gespeicherten Wortzuwachs auf diesem Gerät.",
-                en: "Set achievable goals. Daily progress counts saved word growth on this device.",
+                de: "Tagesfortschritt: gespeicherte neue Wörter auf diesem Gerät.",
+                en: "Daily progress: new words saved on this device.",
               })}
             </DialogDescription>
           </DialogHeader>

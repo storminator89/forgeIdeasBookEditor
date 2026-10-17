@@ -95,12 +95,7 @@ export default function ChapterTab({
                     <h2 className="text-3xl font-bold font-sans tracking-tight text-foreground">
                         {t({ de: "Kapitelplanung", en: "Chapter planning" })}
                     </h2>
-                    <p className="text-muted-foreground font-medium">
-                        {t({
-                            de: "Verwalte die Struktur und den Fortschritt deiner Geschichte",
-                            en: "Manage the structure and progress of your story",
-                        })}
-                    </p>
+
                 </div>
 
                 <Button
@@ -153,12 +148,7 @@ export default function ChapterTab({
                                                 en: "Your book is still empty",
                                             })}
                                         </h3>
-                                        <p className="text-muted-foreground max-w-sm mb-6">
-                                            {t({
-                                                de: "Starte deine Reise, indem du dein erstes Kapitel anlegst.",
-                                                en: "Start your journey by creating your first chapter.",
-                                            })}
-                                        </p>
+
                                         <Button
                                             variant="outline"
                                             onClick={onCreate}

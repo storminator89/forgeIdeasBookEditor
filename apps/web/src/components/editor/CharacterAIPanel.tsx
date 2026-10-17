@@ -5,7 +5,7 @@ import { Loader2, Sparkles, Wand2, Check, X, UserPlus, Upload, Image as ImageIco
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
 type Character = {
@@ -169,12 +169,7 @@ export default function CharacterAIPanel({
                     <Sparkles className="h-5 w-5 text-violet-500" />
                     {t({ de: "KI-Charakter-Assistent", en: "AI character assistant" })}
                 </CardTitle>
-                <CardDescription>
-                    {t({
-                        de: "Beschreibe, welchen Charakter du brauchst - die KI erstellt ihn passend zu deinem Buch.",
-                        en: "Describe the character you need - the AI will create one that fits your book.",
-                    })}
-                </CardDescription>
+
             </CardHeader>
             <CardContent className="space-y-4">
                 {!preview ? (
@@ -446,9 +441,7 @@ export function CharacterEnhanceButton({
                         <Wand2 className="h-5 w-5 text-violet-500" />
                         {t({ de: "{{name}} verbessern", en: "Improve {{name}}" }, { name: character.name })}
                     </CardTitle>
-                    <CardDescription>
-                        {t({ de: "Beschreibe, wie der Charakter verändert werden soll.", en: "Describe how the character should change." })}
-                    </CardDescription>
+
                 </CardHeader>
                 <CardContent className="space-y-4">
                     {!preview ? (

@@ -25,7 +25,6 @@ import {
     CardContent,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from "@/components/ui/card";
 import {
     DropdownMenu,
@@ -148,12 +147,7 @@ export default function PlotTab({
                                 en: "Plot overview",
                             })}
                         </CardTitle>
-                        <CardDescription className="text-xs font-sans text-muted-foreground">
-                            {t({
-                                de: "Strukturiere deine Geschichte und verwalte wichtige Wendepunkte.",
-                                en: "Structure your story and manage key turning points.",
-                            })}
-                        </CardDescription>
+
                     </CardHeader>
                     <CardContent className="relative z-10 pt-0">
                         <div className="flex flex-wrap gap-3 mt-2">
@@ -259,12 +253,7 @@ export default function PlotTab({
                                 en: "No points found",
                             })}
                         </h3>
-                        <p className="text-muted-foreground text-xs font-sans italic max-w-xs mt-2 mb-6 leading-relaxed">
-                            {t({
-                                de: "Es gibt keine Handlungspunkte, die deiner Suche oder dem Filter entsprechen.",
-                                en: "There are no plot points matching your search or filter.",
-                            })}
-                        </p>
+
                         {activeFilter !== "all" || searchQuery ? (
                             <Button
                                 variant="outline"

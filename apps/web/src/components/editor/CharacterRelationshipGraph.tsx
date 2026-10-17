@@ -228,7 +228,7 @@ export default function CharacterRelationshipGraph({
             <div className={`flex items-center justify-center ${className}`}>
                 <div className="text-center text-muted-foreground">
                     <p>Keine Charaktere vorhanden.</p>
-                    <p className="text-sm">Erstelle Charaktere, um den Beziehungsgraphen zu sehen.</p>
+
                 </div>
             </div>
         );
@@ -318,11 +318,7 @@ export default function CharacterRelationshipGraph({
             </div>
 
             {/* Instructions */}
-            <div className="absolute top-4 right-4 bg-card/90 backdrop-blur-sm border rounded-lg px-3 py-2 shadow-lg text-xs text-muted-foreground">
-                <p>🖱️ Klicke auf einen Charakter zum Bearbeiten</p>
-                <p>↔️ Ziehen zum Verschieben</p>
-                <p>🔍 Scrollen zum Zoomen</p>
-            </div>
+
         </div>
     );
 }

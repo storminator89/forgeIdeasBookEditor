@@ -41,7 +41,6 @@ import { Button } from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
@@ -825,9 +824,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Bild einfügen</DialogTitle>
-                        <DialogDescription>
-                            Lade ein Bild hoch oder füge eine Bild-URL ein.
-                        </DialogDescription>
+
                     </DialogHeader>
 
                     <div className="space-y-4">
