@@ -1,3 +1,4 @@
+import { providerChatUrl } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
@@ -406,7 +407,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             apiRequestBody.stream = true;
         }
 
-        const response = await fetch(`${aiSettings.apiEndpoint}/chat/completions`, {
+        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
+
+            redirect: "error",
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -416,10 +419,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         });
 
         if (!response.ok) {
-            const errorData = await response.text();
-            console.error("AI API error:", errorData);
+
+            console.error("AI API error:", response.status);
             return NextResponse.json(
-                { error: "AI generation failed", details: errorData },
+                { error: "AI generation failed" },
                 { status: response.status }
             );
         }

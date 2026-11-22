@@ -1,3 +1,4 @@
+import { providerChatUrl } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
@@ -53,7 +54,9 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
 
         const userPrompt = `Vollständiger Kontext der Geschichte:\n${storyContext}\n\n---\n\nErstelle ${variantCount} alternative Versionen dieser Szene:\n\n${sceneDescription}`;
 
-        const response = await fetch(`${aiSettings.apiEndpoint}/chat/completions`, {
+        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
+
+            redirect: "error",
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}` },
             body: JSON.stringify({
@@ -68,8 +71,8 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
         });
 
         if (!response.ok) {
-            const errorData = await response.text();
-            console.error("Alternative scenes - AI API error:", errorData);
+
+            console.error("Alternative scenes - AI API error:", response.status);
             return NextResponse.json({ error: "KI-Generierung fehlgeschlagen" }, { status: response.status });
         }
 

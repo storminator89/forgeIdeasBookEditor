@@ -14,7 +14,9 @@
 docker compose up -d
 ```
 
-Die App ist dann unter `http://localhost:3002` erreichbar (Port 3000 im Container, 3002 am Host).
+Die App ist dann auf dem Docker-Host unter `http://127.0.0.1:3002` oder `http://localhost:3002` erreichbar. Compose veröffentlicht Port 3002 nur auf der Host-Loopback-Adresse.
+
+Die App ist ein lokales Einzelplatzwerkzeug ohne Benutzeranmeldung. Nicht über eine öffentliche Portfreigabe, einen Reverse-Proxy, einen Tunnel oder ein gemeinsam genutztes Docker-Netz zugänglich machen. Andere Programme mit Zugriff auf die lokale App liegen innerhalb ihrer Vertrauensgrenze.
 
 ### Image bauen
 
@@ -28,10 +30,9 @@ docker compose build
 |----------|---------|--------------|--------------|
 | `DATABASE_URL` | Ja | Pfad zur SQLite-Datei | `file:/app/data/dev.db` |
 | `ENCRYPTION_KEY` | Ja | Verschluesselungs-Key fuer API-Keys (64 Hex-Zeichen) | - |
-| `CORS_ORIGIN` | Nein | Erlaubte CORS-Origin | `http://localhost:3002` |
 | `NODE_ENV` | Nein | Umgebung | `production` |
 | `PORT` | Nein | Server-Port | `3000` |
-| `HOSTNAME` | Nein | Server-Bind-Adresse | `0.0.0.0` |
+| `HOSTNAME` | Nein | Interne Bind-Adresse im Container; nicht die Host-Portfreigabe | `0.0.0.0` |
 
 **Key generieren:**
 ```bash
@@ -107,7 +108,9 @@ docker compose up -d
 docker compose up -d
 ```
 
-The app will be available at `http://localhost:3002` (port 3000 inside container, 3002 on host).
+Use `http://127.0.0.1:3002` or `http://localhost:3002` on the Docker host. Compose publishes port 3002 on the host's loopback address only.
+
+The app is a local, single-user tool without account authentication. Do not expose it through public port publishing, a reverse proxy, a tunnel, or a shared Docker network. Other processes able to reach the local app are inside its trust boundary.
 
 ### Build the Image
 
@@ -121,10 +124,9 @@ docker compose build
 |----------|----------|-------------|---------|
 | `DATABASE_URL` | Yes | SQLite file path | `file:/app/data/dev.db` |
 | `ENCRYPTION_KEY` | Yes | Encryption key for API keys (64 hex chars) | - |
-| `CORS_ORIGIN` | No | CORS origin URL | `http://localhost:3002` |
 | `NODE_ENV` | No | Environment mode | `production` |
 | `PORT` | No | Server port | `3000` |
-| `HOSTNAME` | No | Server bind address | `0.0.0.0` |
+| `HOSTNAME` | No | Listener inside the container, not the host port-publishing address | `0.0.0.0` |
 
 **Generate key:**
 ```bash

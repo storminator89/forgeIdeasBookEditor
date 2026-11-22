@@ -77,11 +77,10 @@ export default function SettingsPage() {
         setIsLoadingModels(true);
         setModelsError(null);
         try {
-            const params = new URLSearchParams();
-            if (apiEndpoint) params.set("apiEndpoint", apiEndpoint);
-            if (apiKey) params.set("apiKey", apiKey);
-
-            const response = await fetch(`/api/settings/models?${params}`);
+            if (apiEndpoint !== settings?.apiEndpoint || apiKey) {
+                throw new Error(t({ de: "Speichere zuerst die Zugangsdaten.", en: "Save your provider settings first." }));
+            }
+            const response = await fetch("/api/settings/models");
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
                 throw new Error(data?.error || "Failed to fetch models");
@@ -100,7 +99,7 @@ export default function SettingsPage() {
         } finally {
             setIsLoadingModels(false);
         }
-    }, [apiEndpoint, apiKey, t]);
+    }, [apiEndpoint, apiKey, settings?.apiEndpoint, t]);
 
     useEffect(() => {
         async function loadSettings() {
@@ -163,6 +162,7 @@ export default function SettingsPage() {
 
             const updatedSettings = await response.json();
             setSettings(updatedSettings);
+            setApiEndpoint(updatedSettings.apiEndpoint);
             setSuccess(true);
             setApiKey(""); // Clear after save
         } catch (err) {

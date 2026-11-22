@@ -1,3 +1,4 @@
+import { providerChatUrl } from "@/lib/provider-settings";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions, getGenreConfig } from "@/lib/ai/genre-prompts";
 import prisma from "@bucherstellung/db";
@@ -254,7 +255,8 @@ async function callAI(
     userPrompt: string,
     maxTokens: number = 2048
 ): Promise<string> {
-    const response = await fetch(`${apiEndpoint}/chat/completions`, {
+    const response = await fetch(providerChatUrl(apiEndpoint), {
+        redirect: "error",
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -272,8 +274,8 @@ async function callAI(
     });
 
     if (!response.ok) {
-        const error = await response.text();
-        console.error("AI API error:", error);
+
+        console.error("AI API error:", response.status);
         throw new Error("KI-API Fehler");
     }
 

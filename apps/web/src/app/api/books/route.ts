@@ -1,3 +1,4 @@
+import { publicSettings } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -56,7 +57,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(book, { status: 201 });
+    return NextResponse.json(
+      { ...book, aiSettings: book.aiSettings && publicSettings(book.aiSettings) },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Failed to create book:", error);
     return NextResponse.json(

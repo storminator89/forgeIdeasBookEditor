@@ -103,7 +103,7 @@ function runPrismaDbPush(bin: string, schemaDir: string): Promise<void> {
 export async function migrateImageUrls(serverUrl: string): Promise<void> {
   const url = `${serverUrl.replace(/\/$/, "")}/api/migrations/image-urls`;
   try {
-    const res = await fetch(url, { method: "POST" });
+    const res = await fetch(url, { method: "POST", headers: { Origin: new URL(serverUrl).origin } });
     if (!res.ok) {
       console.warn(
         `[desktop] Image-URL-Migration: HTTP ${res.status} ${res.statusText}`,

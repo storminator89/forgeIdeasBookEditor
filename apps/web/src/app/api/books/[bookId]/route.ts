@@ -1,3 +1,4 @@
+import { publicSettings } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
             );
         }
 
-        return NextResponse.json(book);
+        return NextResponse.json({ ...book, aiSettings: book.aiSettings && publicSettings(book.aiSettings) });
     } catch (error) {
         console.error("Failed to fetch book:", error);
         return NextResponse.json(

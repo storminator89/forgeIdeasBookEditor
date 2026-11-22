@@ -1,3 +1,4 @@
+import { publicSettings } from "@/lib/provider-settings";
 import { notFound } from "next/navigation";
 import prisma from "@bucherstellung/db";
 
@@ -103,7 +104,7 @@ export default async function ChapterEditorPage({ params }: PageProps) {
     return (
         <ChapterEditorView
             key={chapter.id}
-            chapter={chapter}
+            chapter={{ ...chapter, book: { ...chapter.book, aiSettings: chapter.book.aiSettings && publicSettings(chapter.book.aiSettings) } }}
             allCharacters={allCharacters}
             allPlotPoints={allPlotPoints}
             allWorldElements={allWorldElements}

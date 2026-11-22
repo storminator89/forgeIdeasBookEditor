@@ -11,6 +11,7 @@
     "build": "pnpm -r build",
     "check-types": "pnpm -r check-types",
     "test:security": "node --test tests/dependency-security.test.cjs",
+    "test:provider-boundary": "node --test tests/provider-boundary.test.cjs",
     "dev:native": "pnpm --filter native dev",
     "dev:web": "pnpm --filter web dev",
     "desktop:dev": "pnpm --filter desktop dev",

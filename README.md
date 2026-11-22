@@ -245,3 +245,9 @@ Stelle sicher, dass `apps/web/.env` existiert und `DATABASE_URL` gesetzt ist. Si
 ---
 
 Erstellt mit Liebe für die Autoren von Morgen.
+
+### Lokaler Zugriff und KI-Zugangsdaten
+
+Die Web-App ist für einen einzelnen lokalen Benutzer bestimmt. Entwicklung und Produktionsstart binden an Loopback; Docker veröffentlicht Port 3002 nur lokal. Öffne die Anwendung über `127.0.0.1` oder `localhost`. Nicht ins LAN oder Internet weiterleiten: Die lokale Host-/Origin-Prüfung ersetzt keine Anmeldung. Auch andere Programme auf demselben Rechner gehören zur lokalen Vertrauensgrenze.
+
+KI-Schlüssel werden serverseitig verwendet. Speichere zuerst URL und Schlüssel, bevor du die Modellliste abrufst. Beim Ändern der Provider-URL ohne neuen Schlüssel wird der alte Schlüssel entfernt. HTTP ist nur für einen lokalen Loopback-Provider zulässig. Provider-Weiterleitungen werden nicht verfolgt.

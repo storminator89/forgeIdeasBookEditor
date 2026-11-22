@@ -1,70 +1,37 @@
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { decryptIfNeeded } from "@/lib/crypto";
+import { normalizeProviderEndpoint } from "@/lib/provider-settings";
 
 export async function GET(request: NextRequest) {
     try {
-        const { searchParams } = new URL(request.url);
-        let apiEndpoint = searchParams.get("apiEndpoint");
-
-        // Always read API key from global settings (never from query params)
-        const settings = await prisma.globalSettings.findUnique({
-            where: { id: "default" },
-        });
-
-        if (settings) {
-            apiEndpoint = apiEndpoint || settings.apiEndpoint;
+        const params = request.nextUrl.searchParams;
+        if ([...params.keys()].some((key) => key !== "bookId") || params.getAll("bookId").length > 1) {
+            return NextResponse.json({ error: "Only saved provider settings may be used." }, { status: 400 });
         }
+        const bookId = params.get("bookId");
+        const settings = bookId
+            ? await prisma.aISettings.findUnique({ where: { bookId } })
+            : await prisma.globalSettings.findUnique({ where: { id: "default" } });
+        const baseUrl = normalizeProviderEndpoint(settings?.apiEndpoint);
         const apiKey = settings?.apiKey ? decryptIfNeeded(settings.apiKey) : null;
-
-        if (!apiEndpoint) {
-            return NextResponse.json(
-                { error: "No API endpoint configured" },
-                { status: 400 }
-            );
+        if (!baseUrl || !apiKey) {
+            return NextResponse.json({ error: "Save valid provider settings first." }, { status: 400 });
         }
-
-        if (!apiKey) {
-            return NextResponse.json(
-                { error: "No API key configured" },
-                { status: 400 }
-            );
-        }
-
-        // Normalize endpoint URL
-        const baseUrl = apiEndpoint.replace(/\/+$/, "");
-        const modelsUrl = `${baseUrl}/models`;
-
-        const response = await fetch(modelsUrl, {
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-            },
+        const response = await fetch(`${baseUrl}/models`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+            redirect: "error",
             signal: AbortSignal.timeout(10000),
         });
-
         if (!response.ok) {
-            const errorText = await response.text().catch(() => "");
-            return NextResponse.json(
-                { error: `API returned ${response.status}: ${errorText || response.statusText}` },
-                { status: 502 }
-            );
+            return NextResponse.json({ error: `Provider returned HTTP ${response.status}.` }, { status: 502 });
         }
-
         const data = await response.json();
-
-        // OpenAI-compatible APIs return { data: [{ id: "model-name", ... }] }
-        const models: string[] = (data.data || [])
-            .map((m: { id: string }) => m.id)
-            .filter(Boolean)
+        const models = (Array.isArray(data.data) ? data.data : [])
+            .flatMap((model: { id?: unknown } | null) => typeof model?.id === "string" ? [model.id] : [])
             .sort();
-
         return NextResponse.json({ models });
-    } catch (error) {
-        const message =
-            error instanceof Error ? error.message : "Unknown error";
-        return NextResponse.json(
-            { error: `Failed to fetch models: ${message}` },
-            { status: 502 }
-        );
+    } catch {
+        return NextResponse.json({ error: "Could not fetch models from the saved provider." }, { status: 502 });
     }
 }

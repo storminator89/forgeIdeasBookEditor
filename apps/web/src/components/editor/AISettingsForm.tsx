@@ -65,17 +65,16 @@ export default function AISettingsForm({
     const [isLoadingModels, setIsLoadingModels] = useState(false);
     const [modelsError, setModelsError] = useState<string | null>(null);
 
-    const hasExistingKey = initialSettings?.apiKey !== null;
+    const hasExistingKey = Boolean(initialSettings?.apiKey);
 
     const fetchModels = useCallback(async () => {
         setIsLoadingModels(true);
         setModelsError(null);
         try {
-            const params = new URLSearchParams();
-            if (apiEndpoint) params.set("apiEndpoint", apiEndpoint);
-            if (apiKey) params.set("apiKey", apiKey);
-
-            const response = await fetch(`/api/settings/models?${params}`);
+            if (apiEndpoint !== initialSettings?.apiEndpoint || apiKey) {
+                throw new Error(t({ de: "Speichere zuerst die Zugangsdaten.", en: "Save your provider settings first." }));
+            }
+            const response = await fetch(`/api/settings/models?bookId=${encodeURIComponent(bookId)}`);
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
                 throw new Error(data?.error || "Failed to fetch models");
@@ -87,7 +86,7 @@ export default function AISettingsForm({
         } finally {
             setIsLoadingModels(false);
         }
-    }, [apiEndpoint, apiKey, t]);
+    }, [apiEndpoint, apiKey, initialSettings?.apiEndpoint, bookId, t]);
 
     const handleSave = async () => {
         setIsSaving(true);
@@ -119,6 +118,7 @@ export default function AISettingsForm({
             }
 
             const updatedSettings = await response.json();
+            setApiEndpoint(updatedSettings.apiEndpoint);
             setSuccess(true);
             onSave?.(updatedSettings);
 

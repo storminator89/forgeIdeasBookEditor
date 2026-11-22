@@ -1,3 +1,4 @@
+import { publicSettings } from "@/lib/provider-settings";
 import { notFound } from "next/navigation";
 import prisma from "@bucherstellung/db";
 
@@ -67,5 +68,5 @@ export default async function BookEditorPage({ params }: PageProps) {
         notFound();
     }
 
-    return <BookEditorLayout key={book.id} book={book} />;
+    return <BookEditorLayout key={book.id} book={{ ...book, aiSettings: book.aiSettings && publicSettings(book.aiSettings) }} />;
 }
