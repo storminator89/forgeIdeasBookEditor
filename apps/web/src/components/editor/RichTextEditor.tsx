@@ -1,6 +1,6 @@
 "use client";
 
-import { useEditor, EditorContent, Editor } from "@tiptap/react";
+import { useEditor, EditorContent, Editor, createDocument, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/extension-bubble-menu";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -229,7 +229,15 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
     );
 }
 
+export type EditorialSession = {
+    manuscript: JSONContent;
+    parse: (html: string) => JSONContent;
+    isCurrent: () => boolean;
+    apply: (next: JSONContent) => boolean;
+};
+
 export interface RichTextEditorRef {
+    beginReview: () => EditorialSession | null;
     insertContent: (content: string) => void;
     deleteRange: (range: { from: number; to: number }) => void;
     getSelection: () => { from: number; to: number };
@@ -474,6 +482,18 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
     });
 
     useImperativeHandle(ref, () => ({
+        beginReview: () => {
+            if (!editor || editor.isDestroyed || isAILoading || isUploading) return null;
+            const original = editor.state.doc;
+            const isCurrent = () => !editor.isDestroyed && editor.state.doc.eq(original);
+            return {
+                manuscript: original.toJSON(),
+                parse: (html) => createDocument(html, editor.schema).toJSON(),
+                isCurrent,
+                // One undoable transaction, using the editor schema rather than raw HTML.
+                apply: (next) => isCurrent() && editor.commands.setContent(next, { errorOnInvalidContent: true }),
+            };
+        },
         insertContent: (htmlOrText: string) => {
             if (editor) {
                 editor.chain().insertContent(htmlOrText).run();
@@ -499,7 +519,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         isFocused: () => {
             return editor ? editor.isFocused : false;
         }
-    }), [editor]);
+    }), [editor, isAILoading, isUploading]);
 
     // Inline AI handler
     const handleInlineAI = useCallback(async (action: string) => {

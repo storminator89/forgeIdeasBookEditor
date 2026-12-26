@@ -26,13 +26,26 @@ Forge Studio bündelt Manuskript, Figuren, Handlung und Weltenbau. Die Bibliothe
 
 ![Lokale Textstände mit Vorschau](docs/screenshots/history-desktop.webp)
 
+![Lektorat mit Versionsvergleich](docs/screenshots/review-desktop.webp)
+
 </details>
 
 **Schreibansicht:** Im Kapitel oder direkt im Fokusmodus kannst du über das T-Symbol Schriftart, Größe und Satzbreite wählen. Diese Einstellungen betreffen nur die Ansicht, nicht die exportierte Datei. Die Schriften DM Sans und Source Serif 4 werden lokal mitgeliefert (Lizenzen in `apps/web/src/assets/fonts/`).
 
 > Favoriten, Schreibansicht, Schreibziele, zuletzt geöffnete Kapitel, Wiederherstellungsentwürfe und Textstände werden im Browser auf dem jeweiligen Gerät gespeichert. Das Manuskript wird weiterhin in der Datenbank gespeichert. Lokale Entwürfe ersetzen kein regelmäßiges Backup.
 
-**Shortcuts:** `Strg/⌘ + S` speichert das Kapitel, `Strg/⌘ + K` öffnet in der Bibliothek und im Buch die Suche und im Editor die Kapitelwahl, `Strg/⌘ + Shift + F` schaltet den Fokusmodus um, `Esc` beendet den Fokusmodus und schließt Dialoge.
+**Shortcuts:** `Strg/⌘ + S` speichert das Kapitel, `Strg/⌘ + K` öffnet in der Bibliothek und im Buch die Suche und im Editor die Kapitelwahl, `Strg/⌘ + Shift + F` schaltet den Fokusmodus um, `Strg/⌘ + Shift + E` öffnet das Lektorat. `Esc` beendet den Fokusmodus und schließt Dialoge.
+
+### Lektorat
+
+Öffne **Kapitelaktionen → Lektorat** oder wähle in den **Textständen** eine Fassung und dann **Im Lektorat vergleichen**.
+
+- **Textprüfung:** Lokale Regeln schlagen Korrekturen bei Wortwiederholungen, Abständen und Auslassungszeichen vor. Sie benötigen keinen KI-Dienst und ersetzen keine umfassende Rechtschreib- oder Grammatikprüfung. Code und verlinkter Text werden übersprungen.
+- **Versionsvergleich:** Wähle eine lokale Referenz und vergleiche sie mit dem aktuellen Entwurf oder einem zweiten gespeicherten Stand. Zwei gespeicherte Fassungen lassen sich nur ansehen. Für Änderungen am Manuskript muss das Vergleichsziel der aktuelle Entwurf sein.
+- **Vormerken** wählt eine einzelne Stelle aus. Mit **Anpassen** gibst du eine eigene Formulierung ein. Struktur- und Formatänderungen werden als zusammenhängende Blöcke behandelt. Das Schließen des Dialogs speichert keine Auswahl.
+- Erst **Auswahl übernehmen** ändert den Kapiteltext. Der aktuelle Entwurf wird vorher lokal gesichert. Schlägt das fehl oder hat sich der Text inzwischen geändert, bleibt er unangetastet. Titel, Status, Notizen und Zusammenfassung bleiben erhalten. Die Speicherung in der Datenbank übernimmt der normale Editor.
+
+### Textstände und Navigation
 
 Im Kapitelmenü findest du **Textstände** und den **Textexport** des aktuellen Kapitels. Vor dem Speichern wird der vorherige Textstand lokal gesichert, höchstens alle fünf Minuten. Bis zu zehn Stände je Kapitel (zusätzlich durch ein Speicherlimit begrenzt) lassen sich mit Titel, Zusammenfassung, Notizen und Status wiederherstellen. Vorher wird der aktuelle Entwurf gesichert. Manuelle Stände kannst du jederzeit anlegen. Der Verlauf ist gerätegebunden und geht beim Löschen der Browserdaten verloren.
 
@@ -213,6 +226,12 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 ---
 
 ## Häufige Probleme / Troubleshooting
+
+### Lektorat testen
+
+```bash
+node --test apps/web/tests/editorial-review.test.cjs apps/web/tests/editorial-rules.test.cjs
+```
 
 ### Sicherheitsprüfungen / Security checks
 

@@ -25,6 +25,7 @@ export default function ChapterHistoryDialog({
   payload,
   disabled,
   onRestore,
+  onCompare,
   onClose,
 }: {
   bookId: string;
@@ -32,6 +33,7 @@ export default function ChapterHistoryDialog({
   payload: ChapterDraft;
   disabled: boolean;
   onRestore: (payload: ChapterDraft) => void;
+  onCompare: (sourceId: string) => void;
   onClose: () => void;
 }) {
   const { t, intlLocale } = useI18n();
@@ -164,12 +166,27 @@ export default function ChapterHistoryDialog({
                     {manuscriptText(selected.payload.content) ||
                       t({ de: "Leeres Kapitel", en: "Empty chapter" })}
                   </p>
-                  <Button onClick={restore} disabled={disabled}>
-                    {t({
-                      de: "Diesen Stand wiederherstellen",
-                      en: "Restore this snapshot",
-                    })}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      onClick={() => onCompare(selected.id)}
+                      disabled={disabled}
+                    >
+                      {t({
+                        de: "Im Lektorat vergleichen",
+                        en: "Compare in review",
+                      })}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={restore}
+                      disabled={disabled}
+                    >
+                      {t({
+                        de: "Diesen Stand wiederherstellen",
+                        en: "Restore this snapshot",
+                      })}
+                    </Button>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {t({
                       de: "Dein aktueller Stand wird vorher gesichert. Auch Titel, Notizen und Zusammenfassung werden wiederhergestellt.",

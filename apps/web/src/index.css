@@ -4,6 +4,7 @@
 @import "./styles/studio.css";
 @import "./styles/library.css";
 @import "./styles/manuscript.css";
+@import "./styles/editorial.css";
 
 @custom-variant dark (&:is(.dark *));
 

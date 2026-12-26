@@ -26,6 +26,7 @@ import {
   Minimize2,
   Wand2,
   History,
+  BookOpenCheck,
   Download,
   List,
 } from "lucide-react";
@@ -42,6 +43,7 @@ import {
 import { useChapterAutosave } from "@/components/editor/use-chapter-autosave";
 import RichTextEditor, {
   getTextStatistics,
+  type EditorialSession,
   type RichTextEditorRef,
 } from "@/components/editor/RichTextEditor";
 import AdvancedAIPanel from "@/components/editor/AdvancedAIPanel";
@@ -53,6 +55,7 @@ import {
 import { ModeToggle } from "@/components/mode-toggle";
 import { toast } from "sonner";
 import ChapterHistoryDialog from "@/components/editor/ChapterHistoryDialog";
+import EditorialDialog from "@/components/editor/EditorialDialog";
 import ChapterSwitcher from "@/components/editor/ChapterSwitcher";
 import { manuscriptText } from "@/lib/text-statistics";
 import type { ChapterDraft } from "@/lib/chapter-history";
@@ -234,6 +237,10 @@ export default function ChapterEditorView({
   // Focus mode state
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [review, setReview] = useState<{
+    session: EditorialSession;
+    sourceId?: string;
+  } | null>(null);
   const [showChapterSwitcher, setShowChapterSwitcher] = useState(false);
   const applyDraft = (draft: ChapterDraft) => {
     setTitle(draft.title);
@@ -262,10 +269,43 @@ export default function ChapterEditorView({
   const nextChapter =
     currentIndex < chapters.length - 1 ? chapters[currentIndex + 1] : null;
 
+  const openReview = useCallback(
+    (sourceId?: string) => {
+      const session = editorRef.current?.beginReview();
+      if (!session) {
+        toast.info(
+          t({
+            de: "Warte, bis der Editor bereit ist.",
+            en: "Wait until the editor is ready.",
+          }),
+        );
+        return;
+      }
+      setShowHistory(false);
+      setReview({ session, sourceId });
+    },
+    [t],
+  );
+
   // ESC key to exit focus mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector(".chapter-tool-panel:modal")) return;
+      if (
+        review ||
+        showHistory ||
+        showChapterSwitcher ||
+        document.querySelector(".chapter-tool-panel:modal")
+      )
+        return;
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "e"
+      ) {
+        e.preventDefault();
+        if (!e.repeat) openReview();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setShowChapterSwitcher(true);
@@ -283,9 +323,7 @@ export default function ChapterEditorView({
         isFocusMode &&
         !document.querySelector(
           '.reading-settings, [role="dialog"]:not([hidden]), [role="menu"]',
-        ) &&
-        !showHistory &&
-        !showChapterSwitcher
+        )
       ) {
         setIsFocusMode(false);
       }
@@ -293,7 +331,7 @@ export default function ChapterEditorView({
     // TipTap consumes Escape on the editable surface. Observe it before the editor.
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [isFocusMode, showHistory, showChapterSwitcher]);
+  }, [isFocusMode, showHistory, showChapterSwitcher, review, openReview]);
 
   const {
     saveChapter,
@@ -842,6 +880,10 @@ export default function ChapterEditorView({
                   <List className="h-4 w-4 mr-2" />
                   {t({ de: "Kapitel wechseln", en: "Switch chapter" })}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openReview()}>
+                  <BookOpenCheck className="h-4 w-4 mr-2" />
+                  {t({ de: "Lektorat", en: "Review" })}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowHistory(true)}>
                   <History className="h-4 w-4 mr-2" />
                   {t({ de: "Textstände", en: "Snapshots" })}
@@ -1057,6 +1099,17 @@ export default function ChapterEditorView({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="review-launch"
+              onClick={() => openReview()}
+              title={t({
+                de: "Lektorat (Strg/⌘ + Shift + E)",
+                en: "Review (Ctrl/⌘ + Shift + E)",
+              })}
+            >
+              <BookOpenCheck size={16} /> {t({ de: "Lektorat", en: "Review" })}
+            </button>
             {prevChapter && (
               <Link
                 href={
@@ -1133,6 +1186,18 @@ export default function ChapterEditorView({
         )}
       </div>
 
+      {review && (
+        <EditorialDialog
+          key={chapter.id}
+          bookId={chapter.bookId}
+          chapterId={chapter.id}
+          session={review.session}
+          initialSource={review.sourceId}
+          payload={{ title, content, summary, notes, status }}
+          disabled={isGenerating || isStreaming || !!recovery || isSaving}
+          onClose={() => setReview(null)}
+        />
+      )}
       {showHistory && (
         <ChapterHistoryDialog
           bookId={chapter.bookId}
@@ -1140,6 +1205,7 @@ export default function ChapterEditorView({
           payload={{ title, content, summary, notes, status }}
           disabled={isGenerating || isStreaming || !!recovery}
           onRestore={applyDraft}
+          onCompare={openReview}
           onClose={() => setShowHistory(false)}
         />
       )}
