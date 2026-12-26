@@ -45,6 +45,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/locale-provider";
 import { Label } from "@/components/ui/label";
 
 interface RichTextEditorProps {
@@ -75,6 +76,8 @@ function ToolbarButton({ onClick, isActive, disabled, children, title }: Toolbar
             onClick={onClick}
             disabled={disabled}
             title={title}
+            aria-label={title}
+            aria-pressed={isActive}
             className={cn(
                 "h-8 w-8 p-0 rounded-lg hover:bg-secondary/45 transition-colors cursor-pointer",
                 isActive && "bg-primary/10 text-primary border border-primary/10 hover:bg-primary/20 shadow-sm"
@@ -91,23 +94,24 @@ interface ToolbarProps {
 }
 
 function Toolbar({ editor, onImageClick }: ToolbarProps) {
+    const { t } = useI18n();
     if (!editor) return null;
 
     return (
-        <div className="flex flex-wrap items-center gap-1 border-b border-border/40 bg-secondary/15 p-2 rounded-t-2xl">
+        <div role="group" aria-label={t({ de: "Formatierung", en: "Formatting" })} className="format-tools flex flex-wrap items-center gap-1 border-b border-border/40 bg-secondary/15 p-2 rounded-t-2xl">
             {/* Undo/Redo */}
             <div className="flex items-center border-r pr-1 mr-1">
                 <ToolbarButton
                     onClick={() => editor.chain().focus().undo().run()}
                     disabled={!editor.can().undo()}
-                    title="Rückgängig"
+                    title={t({ de: "Rückgängig", en: "Undo" })}
                 >
                     <Undo className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().redo().run()}
                     disabled={!editor.can().redo()}
-                    title="Wiederholen"
+                    title={t({ de: "Wiederholen", en: "Redo" })}
                 >
                     <Redo className="h-4 w-4" />
                 </ToolbarButton>
@@ -118,35 +122,35 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleBold().run()}
                     isActive={editor.isActive("bold")}
-                    title="Fett"
+                    title={t({ de: "Fett", en: "Bold" })}
                 >
                     <Bold className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleItalic().run()}
                     isActive={editor.isActive("italic")}
-                    title="Kursiv"
+                    title={t({ de: "Kursiv", en: "Italic" })}
                 >
                     <Italic className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleUnderline().run()}
                     isActive={editor.isActive("underline")}
-                    title="Unterstrichen"
+                    title={t({ de: "Unterstrichen", en: "Underline" })}
                 >
                     <UnderlineIcon className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleStrike().run()}
                     isActive={editor.isActive("strike")}
-                    title="Durchgestrichen"
+                    title={t({ de: "Durchgestrichen", en: "Strikethrough" })}
                 >
                     <Strikethrough className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleHighlight().run()}
                     isActive={editor.isActive("highlight")}
-                    title="Hervorheben"
+                    title={t({ de: "Hervorheben", en: "Highlight" })}
                 >
                     <Highlighter className="h-4 w-4" />
                 </ToolbarButton>
@@ -157,21 +161,21 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
                     isActive={editor.isActive("heading", { level: 1 })}
-                    title="Überschrift 1"
+                    title={t({ de: "Überschrift 1", en: "Heading 1" })}
                 >
                     <Heading1 className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                     isActive={editor.isActive("heading", { level: 2 })}
-                    title="Überschrift 2"
+                    title={t({ de: "Überschrift 2", en: "Heading 2" })}
                 >
                     <Heading2 className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                     isActive={editor.isActive("heading", { level: 3 })}
-                    title="Überschrift 3"
+                    title={t({ de: "Überschrift 3", en: "Heading 3" })}
                 >
                     <Heading3 className="h-4 w-4" />
                 </ToolbarButton>
@@ -182,14 +186,14 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleBulletList().run()}
                     isActive={editor.isActive("bulletList")}
-                    title="Aufzählungsliste"
+                    title={t({ de: "Aufzählungsliste", en: "Bulleted list" })}
                 >
                     <List className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleOrderedList().run()}
                     isActive={editor.isActive("orderedList")}
-                    title="Nummerierte Liste"
+                    title={t({ de: "Nummerierte Liste", en: "Numbered list" })}
                 >
                     <ListOrdered className="h-4 w-4" />
                 </ToolbarButton>
@@ -200,13 +204,13 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
                 <ToolbarButton
                     onClick={() => editor.chain().focus().toggleBlockquote().run()}
                     isActive={editor.isActive("blockquote")}
-                    title="Zitat"
+                    title={t({ de: "Zitat", en: "Quote" })}
                 >
                     <Quote className="h-4 w-4" />
                 </ToolbarButton>
                 <ToolbarButton
                     onClick={() => editor.chain().focus().setHorizontalRule().run()}
-                    title="Trennlinie"
+                    title={t({ de: "Trennlinie", en: "Divider" })}
                 >
                     <Minus className="h-4 w-4" />
                 </ToolbarButton>
@@ -216,7 +220,7 @@ function Toolbar({ editor, onImageClick }: ToolbarProps) {
             <div className="flex items-center">
                 <ToolbarButton
                     onClick={onImageClick}
-                    title="Bild einfügen"
+                    title={t({ de: "Bild einfügen", en: "Insert image" })}
                 >
                     <ImagePlus className="h-4 w-4" />
                 </ToolbarButton>

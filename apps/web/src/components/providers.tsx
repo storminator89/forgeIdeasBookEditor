@@ -1,5 +1,6 @@
 "use client";
 
+import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "./ui/sonner";
 import LocaleProvider from "@/components/locale-provider";
@@ -20,7 +21,7 @@ export default function Providers({ children, initialLocale }: ProvidersProps) {
       scriptProps={{ "data-suppress-hydration-warning": true }}
     >
       <LocaleProvider initialLocale={initialLocale}>
-        {children}
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
         <Toaster richColors />
       </LocaleProvider>
     </ThemeProvider>

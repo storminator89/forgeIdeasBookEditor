@@ -186,16 +186,11 @@ export default function SettingsPage() {
 
     return (
         <div className="settings-page relative bg-background overflow-x-hidden py-10 px-5 md:px-8">
-            {/* Background Decorations */}
-            <div className="fixed inset-0 pointer-events-none z-0">
-                <div className="ambient-glow-amber top-[-10%] left-[-5%] opacity-20" />
-                <div className="ambient-glow-violet bottom-[-10%] right-[-5%] opacity-15" />
-            </div>
 
             <div className="container mx-auto max-w-2xl relative z-10 animate-in fade-in duration-500">
                 <Link
                     href={"/books" as Route}
-                    className="inline-flex items-center gap-2 text-xs font-sans font-semibold uppercase tracking-widest text-muted-foreground hover:text-primary mb-6 transition-all group"
+                    className="inline-flex items-center gap-2 text-sm font-sans font-medium text-muted-foreground hover:text-primary mb-6 transition-all group"
                 >
                     <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
                     {t({ de: "Zurück zur Übersicht", en: "Back to overview" })}
@@ -212,7 +207,7 @@ export default function SettingsPage() {
 
                         <CardHeader className="pb-4">
                             <CardTitle className="flex items-center gap-2 text-sm font-sans font-semibold text-foreground">
-                                <Sparkles className="h-4.5 w-4.5 text-primary animate-pulse" />
+                                <Sparkles className="h-4.5 w-4.5 text-primary" />
                                 {t({
                                     de: "API-Konfiguration",
                                     en: "API configuration",
@@ -224,7 +219,7 @@ export default function SettingsPage() {
                         <CardContent className="space-y-5">
                             {/* API Endpoint */}
                             <div className="space-y-2">
-                                <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
+                                <label className="text-sm font-sans font-medium text-muted-foreground">
                                     {t({
                                         de: "API-Endpunkt (OpenAI-kompatibel)",
                                         en: "API endpoint (OpenAI compatible)",
@@ -236,14 +231,14 @@ export default function SettingsPage() {
                                         setApiEndpoint(e.target.value)
                                     }
                                     placeholder="https://api.openai.com/v1"
-                                    className="rounded-xl bg-background/55 text-xs h-9.5 border-border/40  font-sans"
+                                    className="rounded-xl bg-background/55 text-sm h-10 border-border/40  font-sans"
                                 />
 
                             </div>
 
                             {/* API Key */}
                             <div className="space-y-2">
-                                <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
+                                <label className="text-sm font-sans font-medium text-muted-foreground">
                                     {t({ de: "API-Schlüssel", en: "API key" })}
                                 </label>
                                 <div className="relative">
@@ -258,7 +253,7 @@ export default function SettingsPage() {
                                                 ? "••••••••••••••••"
                                                 : "sk-..."
                                         }
-                                        className="rounded-xl bg-background/55 text-xs h-9.5 border-border/40  font-sans pr-10"
+                                        className="rounded-xl bg-background/55 text-sm h-10 border-border/40  font-sans pr-10"
                                     />
                                     <Button
                                         type="button"
@@ -293,7 +288,7 @@ export default function SettingsPage() {
                             {/* Model Selection */}
                             <div className="space-y-2.5">
                                 <div className="flex items-center justify-between gap-4">
-                                    <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <label className="text-sm font-sans font-medium text-muted-foreground">
                                         {t({ de: "Modell", en: "Model" })}
                                     </label>
                                     <Button
@@ -367,7 +362,7 @@ export default function SettingsPage() {
                                     onChange={(e) => setModel(e.target.value)}
                                     aria-label={t({ de: "Eigener Modellname", en: "Custom model name" })}
                                     placeholder="gpt-4o-mini"
-                                    className="rounded-xl bg-background/55 text-xs h-9.5 border-border/40  font-sans"
+                                    className="rounded-xl bg-background/55 text-sm h-10 border-border/40  font-sans"
                                 />
                             </div>
                         </CardContent>
@@ -391,7 +386,7 @@ export default function SettingsPage() {
                             {/* Temperature */}
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-4">
-                                    <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <label className="text-sm font-sans font-medium text-muted-foreground">
                                         {t({
                                             de: "Temperatur",
                                             en: "Temperature",
@@ -425,7 +420,7 @@ export default function SettingsPage() {
                             {/* Max Tokens */}
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between gap-4">
-                                    <label className="text-xs font-sans font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <label className="text-sm font-sans font-medium text-muted-foreground">
                                         {t({
                                             de: "Max. Tokens",
                                             en: "Max tokens",
@@ -502,7 +497,7 @@ export default function SettingsPage() {
                         <Button
                             onClick={handleSave}
                             disabled={isSaving}
-                            className="shadow-lg shadow-primary/10 rounded-xl h-11 px-6 text-xs font-sans font-semibold uppercase tracking-wider cursor-pointer"
+                            className="shadow-lg shadow-primary/10 rounded-xl h-11 px-6 text-sm font-sans font-medium cursor-pointer"
                         >
                             {isSaving ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

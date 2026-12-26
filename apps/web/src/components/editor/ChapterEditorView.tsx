@@ -6,6 +6,10 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  BookOpen,
+  ChevronDown,
+  LibraryBig,
+  X,
   Save,
   Loader2,
   Sparkles,
@@ -42,13 +46,17 @@ import RichTextEditor, {
 } from "@/components/editor/RichTextEditor";
 import AdvancedAIPanel from "@/components/editor/AdvancedAIPanel";
 import { useI18n } from "@/components/locale-provider";
-import { cn } from "@/lib/utils";
+import {
+  ReadingPreferences,
+  useReadingPreferences,
+} from "./ReadingPreferences";
+import { ModeToggle } from "@/components/mode-toggle";
 import { toast } from "sonner";
 import ChapterHistoryDialog from "@/components/editor/ChapterHistoryDialog";
 import ChapterSwitcher from "@/components/editor/ChapterSwitcher";
 import { manuscriptText } from "@/lib/text-statistics";
 import type { ChapterDraft } from "@/lib/chapter-history";
-import { motion, AnimatePresence } from "framer-motion";
+import ChapterToolPanel from "./ChapterToolPanel";
 
 type AISettings = {
   id: string;
@@ -178,6 +186,7 @@ export default function ChapterEditorView({
 }: Props) {
   const { t, intlLocale } = useI18n();
   const router = useRouter();
+  const reading = useReadingPreferences();
   const [title, setTitle] = useState(chapter.title);
   const [content, setContent] = useState(chapter.content);
   const [summary, setSummary] = useState(chapter.summary || "");
@@ -256,6 +265,7 @@ export default function ChapterEditorView({
   // ESC key to exit focus mode
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector(".chapter-tool-panel:modal")) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setShowChapterSwitcher(true);
@@ -271,14 +281,18 @@ export default function ChapterEditorView({
       if (
         e.key === "Escape" &&
         isFocusMode &&
+        !document.querySelector(
+          '.reading-settings, [role="dialog"]:not([hidden]), [role="menu"]',
+        ) &&
         !showHistory &&
         !showChapterSwitcher
       ) {
         setIsFocusMode(false);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    // TipTap consumes Escape on the editable surface. Observe it before the editor.
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [isFocusMode, showHistory, showChapterSwitcher]);
 
   const {
@@ -623,6 +637,11 @@ export default function ChapterEditorView({
 
   return (
     <div
+      data-font={reading.values.font}
+      data-width={reading.values.width}
+      style={
+        { "--reading-size": `${reading.values.size}px` } as React.CSSProperties
+      }
       className={`chapter-writing-view flex h-full min-h-0 transition-all duration-500 relative ${isFocusMode ? "chapter-focus-mode bg-background" : "bg-background/10"}`}
     >
       {/* Main Editor */}
@@ -637,7 +656,15 @@ export default function ChapterEditorView({
               : "opacity-100"
           }`}
         >
-          <div className="chapter-writing-breadcrumb flex items-center gap-4">
+          <div className="chapter-writing-breadcrumb">
+            <Link
+              href="/books"
+              onClick={(event) => followSavedLink(event, "/books")}
+              aria-label={t({ de: "Zur Bibliothek", en: "Back to library" })}
+              title={t({ de: "Bibliothek", en: "Library" })}
+            >
+              <LibraryBig size={18} />
+            </Link>
             <Link
               href={`/books/${chapter.bookId}` as Route}
               onClick={(event) =>
@@ -646,7 +673,7 @@ export default function ChapterEditorView({
               className="flex items-center gap-2.5 text-xs font-sans font-bold text-muted-foreground hover:text-primary transition-colors group"
             >
               <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
-              {chapter.book.title}
+              <span>{chapter.book.title}</span>
             </Link>
             <div className="h-4 w-px bg-border/40" />
             <button
@@ -659,6 +686,7 @@ export default function ChapterEditorView({
               })}
             >
               {t({ de: "Kapitel", en: "Chapter" })} {chapter.orderIndex + 1}
+              <ChevronDown size={14} />
             </button>
           </div>
 
@@ -703,6 +731,8 @@ export default function ChapterEditorView({
               </span>
             </Button>
             <Button
+              id="chapter-assistant-trigger"
+              aria-pressed={showAIPanel}
               variant={showAIPanel ? "default" : "outline"}
               size="sm"
               aria-label={t({
@@ -710,6 +740,7 @@ export default function ChapterEditorView({
                 en: "Open AI assistant",
               })}
               onClick={() => {
+                setActiveDrawer(null);
                 setShowAIPanel(!showAIPanel);
                 setShowAdvancedAI(false);
               }}
@@ -721,10 +752,13 @@ export default function ChapterEditorView({
               </span>
             </Button>
             <Button
+              id="chapter-tools-trigger"
+              aria-pressed={showAdvancedAI}
               variant={showAdvancedAI ? "default" : "outline"}
               size="sm"
               aria-label={t({ de: "KI-Tools öffnen", en: "Open AI tools" })}
               onClick={() => {
+                setActiveDrawer(null);
                 setShowAdvancedAI(!showAdvancedAI);
                 setShowAIPanel(false);
               }}
@@ -757,7 +791,42 @@ export default function ChapterEditorView({
                 {t({ de: "Fokus", en: "Focus" })}
               </span>
             </Button>
-            <div className="h-4 w-px bg-border/40 mx-1" />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                id="chapter-reference-trigger"
+                className="reference-button"
+                aria-label={t({ de: "Referenzen", en: "References" })}
+              >
+                <BookOpen size={17} />{" "}
+                <span>{t({ de: "Referenzen", en: "References" })}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {(
+                  [
+                    [
+                      "characters",
+                      Users,
+                      t({ de: "Charaktere", en: "Characters" }),
+                    ],
+                    ["plot", Map, t({ de: "Handlung", en: "Plot" })],
+                    ["world", Globe, t({ de: "Welt", en: "World" })],
+                  ] as const
+                ).map(([id, Icon, label]) => (
+                  <DropdownMenuItem
+                    key={id}
+                    onClick={() => {
+                      setShowAIPanel(false);
+                      setShowAdvancedAI(false);
+                      setActiveDrawer(id);
+                    }}
+                  >
+                    <Icon /> {label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ReadingPreferences {...reading} />
+            <ModeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t({ de: "Kapitelaktionen", en: "Chapter actions" })}
@@ -767,7 +836,7 @@ export default function ChapterEditorView({
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className="rounded-xl border-border/40 shadow-xl"
+                className="w-64 rounded-xl border-border/40 shadow-xl"
               >
                 <DropdownMenuItem onClick={() => setShowChapterSwitcher(true)}>
                   <List className="h-4 w-4 mr-2" />
@@ -830,11 +899,12 @@ export default function ChapterEditorView({
                 : "bg-card border border-border/30 shadow-md"
             }  relative`}
           >
-            {/* Binder line indicator on typewriter page */}
-            <div className="chapter-sheet-binding absolute top-0 bottom-0 left-0 w-2.5 bg-gradient-to-r from-black/[0.04] to-transparent border-r border-black/[0.02]" />
-
-            {/* Title */}
+            <div className="eyebrow chapter-number">
+              {t({ de: "Kapitel", en: "Chapter" })}{" "}
+              {String(chapter.orderIndex + 1).padStart(2, "0")}
+            </div>
             <Input
+              aria-label={t({ de: "Kapitel-Titel", en: "Chapter title" })}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t({ de: "Kapitel-Titel", en: "Chapter title" })}
@@ -842,7 +912,7 @@ export default function ChapterEditorView({
             />
 
             {/* Content Editor - TipTap Rich Text */}
-            <div className="pl-4">
+            <div className="chapter-body">
               <RichTextEditor
                 ref={editorRef}
                 content={content}
@@ -968,6 +1038,7 @@ export default function ChapterEditorView({
             <div className="h-3.5 w-px bg-border/40 mx-2" />
 
             <select
+              aria-label={t({ de: "Kapitelstatus", en: "Chapter status" })}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
               className="bg-background border border-border/45 rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider focus:outline-none focus:border-primary/50 shadow-sm"
@@ -998,14 +1069,8 @@ export default function ChapterEditorView({
                   )
                 }
               >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-xl border border-border/30 text-xs hover:bg-secondary/45"
-                >
-                  <ChevronLeft className="h-4 w-4 mr-1 text-muted-foreground" />
-                  {t({ de: "Vorheriges", en: "Previous" })}
-                </Button>
+                <ChevronLeft className="h-4 w-4 mr-1 text-muted-foreground" />
+                {t({ de: "Vorheriges", en: "Previous" })}
               </Link>
             )}
             {nextChapter && (
@@ -1020,14 +1085,8 @@ export default function ChapterEditorView({
                   )
                 }
               >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-xl border border-border/30 text-xs hover:bg-secondary/45"
-                >
-                  {t({ de: "Nächstes", en: "Next" })}
-                  <ChevronRight className="h-4 w-4 ml-1 text-muted-foreground" />
-                </Button>
+                {t({ de: "Nächstes", en: "Next" })}
+                <ChevronRight className="h-4 w-4 ml-1 text-muted-foreground" />
               </Link>
             )}
           </div>
@@ -1048,6 +1107,7 @@ export default function ChapterEditorView({
                     ? t({ de: "Ungespeichert", en: "Unsaved" })
                     : t({ de: "Gespeichert", en: "Saved" })}
             </span>
+            <ReadingPreferences {...reading} />
             {saveError && (
               <Button
                 size="sm"
@@ -1096,13 +1156,26 @@ export default function ChapterEditorView({
 
       {/* Advanced AI Panel - Hidden in Focus Mode */}
       {showAdvancedAI && !isFocusMode && (
-        <aside className="chapter-tool-panel w-96 border-l border-border/40 bg-card/75 dark:bg-card/45 backdrop-blur-xl flex flex-col z-20 shadow-2xl relative overflow-hidden transition-all duration-300">
+        <ChapterToolPanel
+          triggerId="chapter-tools-trigger"
+          label={t({ de: "KI-Werkzeuge", en: "AI Tools" })}
+          onDismiss={() => setShowAdvancedAI(false)}
+        >
           <div className="absolute -right-16 -top-16 w-32 h-32 bg-primary/10 rounded-full blur-xl pointer-events-none" />
           <div className="p-4 border-b border-border/40 bg-secondary/10 flex items-center gap-2">
             <Wand2 className="h-4.5 w-4.5 text-primary animate-pulse" />
             <h2 className="font-sans font-bold text-sm text-foreground">
               {t({ de: "KI-Werkzeuge", en: "AI Tools" })}
             </h2>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto"
+              aria-label={t({ de: "Schließen", en: "Close" })}
+              onClick={() => setShowAdvancedAI(false)}
+            >
+              <X />
+            </Button>
           </div>
           <AdvancedAIPanel
             bookId={chapter.bookId}
@@ -1112,18 +1185,31 @@ export default function ChapterEditorView({
             currentContent={content}
             onInsertText={handleAdvancedAIInsert}
           />
-        </aside>
+        </ChapterToolPanel>
       )}
 
       {/* AI Panel - Hidden in Focus Mode */}
       {showAIPanel && !isFocusMode && (
-        <aside className="chapter-tool-panel w-96 border-l border-border/40 bg-card/75 dark:bg-card/45 backdrop-blur-xl flex flex-col z-20 shadow-2xl relative overflow-hidden transition-all duration-300">
+        <ChapterToolPanel
+          triggerId="chapter-assistant-trigger"
+          label={t({ de: "KI-Assistent", en: "AI assistant" })}
+          onDismiss={() => setShowAIPanel(false)}
+        >
           <div className="absolute -right-16 -top-16 w-32 h-32 bg-chart-1/10 rounded-full blur-xl pointer-events-none" />
           <div className="p-4 border-b border-border/40 bg-secondary/10 flex items-center gap-2">
             <Sparkles className="h-4.5 w-4.5 text-chart-1 animate-pulse" />
             <h2 className="font-sans font-bold text-sm text-foreground">
               {t({ de: "KI-Assistent", en: "AI assistant" })}
             </h2>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto"
+              aria-label={t({ de: "Schließen", en: "Close" })}
+              onClick={() => setShowAIPanel(false)}
+            >
+              <X />
+            </Button>
           </div>
 
           <div className="flex-1 overflow-auto p-5 space-y-5">
@@ -1429,7 +1515,6 @@ export default function ChapterEditorView({
                   })}
                 </p>
               )}
-
             </div>
 
             {/* Generated Text or Streaming Preview */}
@@ -1476,349 +1561,280 @@ export default function ChapterEditorView({
               </div>
             )}
           </div>
-        </aside>
+        </ChapterToolPanel>
       )}
 
-      {/* Radical Slide-Out Parchment Dossier Sheet Panel */}
-      <AnimatePresence>
-        {activeDrawer && !isFocusMode && (
-          <motion.aside
-            initial={{ x: "100%", opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 100, damping: 16 }}
-            className="chapter-tool-panel w-96 border-l border-border/40 bg-card/80 dark:bg-card/50 backdrop-blur-2xl flex flex-col z-20 shadow-2xl relative overflow-hidden"
-          >
-            <div className="absolute -left-16 -top-16 w-32 h-32 bg-primary/5 rounded-full blur-xl pointer-events-none" />
+      {activeDrawer && !isFocusMode && (
+        <ChapterToolPanel
+          triggerId="chapter-reference-trigger"
+          label={t({ de: "Referenzen", en: "References" })}
+          onDismiss={() => setActiveDrawer(null)}
+        >
+          <div className="absolute -left-16 -top-16 w-32 h-32 bg-primary/5 rounded-full blur-xl pointer-events-none" />
 
-            {/* Drawer Header */}
-            <div className="p-4 border-b border-border/40 bg-secondary/15 flex items-center justify-between">
-              <h2 className="font-sans font-black text-sm text-foreground flex items-center gap-2">
-                {activeDrawer === "characters" && (
-                  <>
-                    <Users className="h-4.5 w-4.5 text-primary" />
-                    {t({ de: "Charakter-Dossiers", en: "Character Dossiers" })}
-                  </>
-                )}
-                {activeDrawer === "plot" && (
-                  <>
-                    <Map className="h-4.5 w-4.5 text-primary" />
-                    {t({ de: "Handlungspunkte", en: "Plot Points" })}
-                  </>
-                )}
-                {activeDrawer === "world" && (
-                  <>
-                    <Globe className="h-4.5 w-4.5 text-primary" />
-                    {t({ de: "Welt-Referenzen", en: "World References" })}
-                  </>
-                )}
-              </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setActiveDrawer(null)}
-                className="h-7 px-2 text-xs hover:bg-secondary/40 font-semibold rounded-lg"
-              >
-                {t({ de: "Schließen", en: "Close" })}
-              </Button>
-            </div>
-
-            {/* Drawer Search */}
-            <div className="p-4.5 border-b border-border/30 bg-secondary/5">
-              <Input
-                placeholder={t({ de: "Suchen...", en: "Search..." })}
-                value={drawerSearchQuery}
-                onChange={(e) => setDrawerSearchQuery(e.target.value)}
-                className="rounded-xl bg-background/55 text-xs h-9 border-border/40 shadow-inner"
-              />
-            </div>
-
-            {/* Drawer Content Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {/* Characters Dossier rendering */}
+          {/* Drawer Header */}
+          <div className="p-4 border-b border-border/40 bg-secondary/15 flex items-center justify-between">
+            <h2 className="font-sans font-black text-sm text-foreground flex items-center gap-2">
               {activeDrawer === "characters" && (
                 <>
-                  {allCharacters
-                    .filter(
-                      (c) =>
-                        c.name
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        c.role
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        c.description
-                          ?.toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()),
-                    )
-                    .map((char) => (
-                      <div
-                        key={char.id}
-                        className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-3 relative overflow-hidden "
-                      >
-                        <div className="book-binding-line" />
-                        <div className="flex items-start gap-3 pl-3">
-                          {char.imageUrl ? (
-                            <img
-                              src={char.imageUrl}
-                              alt={char.name}
-                              className="h-10 w-10 rounded-lg object-cover border border-border/30 flex-shrink-0"
-                            />
-                          ) : (
-                            <div className="h-10 w-10 rounded-lg bg-secondary/40 border border-border/30 flex items-center justify-center flex-shrink-0">
-                              <Users className="h-4.5 w-4.5 text-muted-foreground/30" />
-                            </div>
-                          )}
-                          <div>
-                            <h3 className="font-bold text-sm text-foreground">
-                              {char.name}
-                            </h3>
-                            <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
-                              {char.role}
-                            </span>
-                          </div>
-                        </div>
-
-                        {char.description && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3 border-t border-border/20 pt-2">
-                            <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
-                              {t({ de: "Beschreibung", en: "Description" })}
-                            </span>
-                            {char.description}
-                          </p>
-                        )}
-                        {char.personality && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
-                            <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
-                              {t({ de: "Persönlichkeit", en: "Personality" })}
-                            </span>
-                            {char.personality}
-                          </p>
-                        )}
-                        {char.motivation && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
-                            <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
-                              {t({ de: "Motivation", en: "Motivation" })}
-                            </span>
-                            {char.motivation}
-                          </p>
-                        )}
-                        {char.backstory && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
-                            <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
-                              {t({ de: "Hintergrund", en: "Backstory" })}
-                            </span>
-                            {char.backstory}
-                          </p>
-                        )}
-                        {char.appearance && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
-                            <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
-                              {t({ de: "Aussehen", en: "Appearance" })}
-                            </span>
-                            {char.appearance}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  {allCharacters.filter((c) =>
-                    c.name
-                      .toLowerCase()
-                      .includes(drawerSearchQuery.toLowerCase()),
-                  ).length === 0 && (
-                    <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
-                      {t({
-                        de: "Keine Dossiers gefunden",
-                        en: "No dossiers found",
-                      })}
-                    </span>
-                  )}
+                  <Users className="h-4.5 w-4.5 text-primary" />
+                  {t({ de: "Charakter-Dossiers", en: "Character Dossiers" })}
                 </>
               )}
-
-              {/* Plot Dossier rendering */}
               {activeDrawer === "plot" && (
-                <div className="space-y-4">
-                  {allPlotPoints
-                    .filter(
-                      (p) =>
-                        p.title
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        p.type
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        p.description
-                          ?.toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()),
-                    )
-                    .map((plot) => (
-                      <div
-                        key={plot.id}
-                        className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-2 relative overflow-hidden "
-                      >
-                        <div className="book-binding-line" />
-                        <div className="pl-3">
+                <>
+                  <Map className="h-4.5 w-4.5 text-primary" />
+                  {t({ de: "Handlungspunkte", en: "Plot Points" })}
+                </>
+              )}
+              {activeDrawer === "world" && (
+                <>
+                  <Globe className="h-4.5 w-4.5 text-primary" />
+                  {t({ de: "Welt-Referenzen", en: "World References" })}
+                </>
+              )}
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveDrawer(null)}
+              className="h-7 px-2 text-xs hover:bg-secondary/40 font-semibold rounded-lg"
+            >
+              {t({ de: "Schließen", en: "Close" })}
+            </Button>
+          </div>
+
+          {/* Drawer Search */}
+          <div className="p-4.5 border-b border-border/30 bg-secondary/5">
+            <Input
+              placeholder={t({ de: "Suchen...", en: "Search..." })}
+              value={drawerSearchQuery}
+              onChange={(e) => setDrawerSearchQuery(e.target.value)}
+              className="rounded-xl bg-background/55 text-xs h-9 border-border/40 shadow-inner"
+            />
+          </div>
+
+          {/* Drawer Content Area */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {/* Characters Dossier rendering */}
+            {activeDrawer === "characters" && (
+              <>
+                {allCharacters
+                  .filter(
+                    (c) =>
+                      c.name
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      c.role
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      c.description
+                        ?.toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()),
+                  )
+                  .map((char) => (
+                    <div
+                      key={char.id}
+                      className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-3 relative overflow-hidden "
+                    >
+                      <div className="book-binding-line" />
+                      <div className="flex items-start gap-3 pl-3">
+                        {char.imageUrl ? (
+                          <img
+                            src={char.imageUrl}
+                            alt={char.name}
+                            className="h-10 w-10 rounded-lg object-cover border border-border/30 flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded-lg bg-secondary/40 border border-border/30 flex items-center justify-center flex-shrink-0">
+                            <Users className="h-4.5 w-4.5 text-muted-foreground/30" />
+                          </div>
+                        )}
+                        <div>
                           <h3 className="font-bold text-sm text-foreground">
-                            {plot.title}
+                            {char.name}
                           </h3>
                           <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
-                            {plot.type}
+                            {char.role}
                           </span>
-                          {plot.description && (
-                            <p className="text-xs font-sans text-muted-foreground leading-relaxed mt-2 pt-2 border-t border-border/20">
-                              {plot.description}
-                            </p>
-                          )}
                         </div>
                       </div>
-                    ))}
-                  {allPlotPoints.filter((p) =>
-                    p.title
-                      .toLowerCase()
-                      .includes(drawerSearchQuery.toLowerCase()),
-                  ).length === 0 && (
-                    <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
-                      {t({
-                        de: "Keine Handlungspunkte gefunden",
-                        en: "No plot points found",
-                      })}
-                    </span>
-                  )}
-                </div>
-              )}
 
-              {/* World Dossier rendering */}
-              {activeDrawer === "world" && (
-                <div className="space-y-4">
-                  {allWorldElements
-                    .filter(
-                      (w) =>
-                        w.name
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        w.type
-                          .toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()) ||
-                        w.description
-                          ?.toLowerCase()
-                          .includes(drawerSearchQuery.toLowerCase()),
-                    )
-                    .map((elem) => (
-                      <div
-                        key={elem.id}
-                        className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-3 relative overflow-hidden "
-                      >
-                        <div className="book-binding-line" />
-                        <div className="flex items-start gap-3 pl-3">
-                          {elem.imageUrl ? (
-                            <img
-                              src={elem.imageUrl}
-                              alt={elem.name}
-                              className="h-10 w-10 rounded-lg object-cover border border-border/30 flex-shrink-0"
-                            />
-                          ) : (
-                            <div className="h-10 w-10 rounded-lg bg-secondary/40 border border-border/30 flex items-center justify-center flex-shrink-0">
-                              <Globe className="h-4.5 w-4.5 text-muted-foreground/30" />
-                            </div>
-                          )}
-                          <div>
-                            <h3 className="font-bold text-sm text-foreground">
-                              {elem.name}
-                            </h3>
-                            <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
-                              {elem.type}
-                            </span>
-                          </div>
-                        </div>
-                        {elem.description && (
-                          <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3 border-t border-border/20 pt-2">
-                            {elem.description}
+                      {char.description && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3 border-t border-border/20 pt-2">
+                          <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
+                            {t({ de: "Beschreibung", en: "Description" })}
+                          </span>
+                          {char.description}
+                        </p>
+                      )}
+                      {char.personality && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
+                          <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
+                            {t({ de: "Persönlichkeit", en: "Personality" })}
+                          </span>
+                          {char.personality}
+                        </p>
+                      )}
+                      {char.motivation && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
+                          <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
+                            {t({ de: "Motivation", en: "Motivation" })}
+                          </span>
+                          {char.motivation}
+                        </p>
+                      )}
+                      {char.backstory && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
+                          <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
+                            {t({ de: "Hintergrund", en: "Backstory" })}
+                          </span>
+                          {char.backstory}
+                        </p>
+                      )}
+                      {char.appearance && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3">
+                          <span className="font-sans font-bold text-[10px] text-foreground block mb-0.5 uppercase tracking-wide">
+                            {t({ de: "Aussehen", en: "Appearance" })}
+                          </span>
+                          {char.appearance}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                {allCharacters.filter((c) =>
+                  c.name
+                    .toLowerCase()
+                    .includes(drawerSearchQuery.toLowerCase()),
+                ).length === 0 && (
+                  <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
+                    {t({
+                      de: "Keine Dossiers gefunden",
+                      en: "No dossiers found",
+                    })}
+                  </span>
+                )}
+              </>
+            )}
+
+            {/* Plot Dossier rendering */}
+            {activeDrawer === "plot" && (
+              <div className="space-y-4">
+                {allPlotPoints
+                  .filter(
+                    (p) =>
+                      p.title
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      p.type
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      p.description
+                        ?.toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()),
+                  )
+                  .map((plot) => (
+                    <div
+                      key={plot.id}
+                      className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-2 relative overflow-hidden "
+                    >
+                      <div className="book-binding-line" />
+                      <div className="pl-3">
+                        <h3 className="font-bold text-sm text-foreground">
+                          {plot.title}
+                        </h3>
+                        <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
+                          {plot.type}
+                        </span>
+                        {plot.description && (
+                          <p className="text-xs font-sans text-muted-foreground leading-relaxed mt-2 pt-2 border-t border-border/20">
+                            {plot.description}
                           </p>
                         )}
                       </div>
-                    ))}
-                  {allWorldElements.filter((w) =>
-                    w.name
-                      .toLowerCase()
-                      .includes(drawerSearchQuery.toLowerCase()),
-                  ).length === 0 && (
-                    <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
-                      {t({
-                        de: "Keine Weltelemente gefunden",
-                        en: "No world elements found",
-                      })}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
-
-      {/* Radical Floating Margin reference triggers - Hidden in Focus Mode */}
-      {!isFocusMode && (
-        <div className="chapter-reference-dock fixed right-6 top-1/2 -translate-y-1/2 flex flex-col gap-4.5 z-40">
-          <button
-            onClick={() =>
-              setActiveDrawer(
-                activeDrawer === "characters" ? null : "characters",
-              )
-            }
-            className={cn(
-              "h-11 w-11 rounded-full flex items-center justify-center border shadow-xl backdrop-blur-md transition-all duration-300 hover:scale-110 cursor-pointer group relative",
-              activeDrawer === "characters"
-                ? "bg-primary border-primary text-primary-foreground shadow-primary/10"
-                : "bg-card/85 dark:bg-card/65 border-border/45 text-muted-foreground hover:text-foreground hover:border-primary/30",
+                    </div>
+                  ))}
+                {allPlotPoints.filter((p) =>
+                  p.title
+                    .toLowerCase()
+                    .includes(drawerSearchQuery.toLowerCase()),
+                ).length === 0 && (
+                  <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
+                    {t({
+                      de: "Keine Handlungspunkte gefunden",
+                      en: "No plot points found",
+                    })}
+                  </span>
+                )}
+              </div>
             )}
-            title={t({ de: "Charakter-Referenz", en: "Character reference" })}
-          >
-            <Users className="h-4.5 w-4.5" />
-            <span className="absolute right-13 bg-primary text-primary-foreground border border-primary/10 text-[9px] uppercase font-sans font-black tracking-wider px-2 py-0.5 rounded-md shadow-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-              {t({ de: "Charaktere", en: "Characters" })}
-            </span>
-          </button>
 
-          <button
-            onClick={() =>
-              setActiveDrawer(activeDrawer === "plot" ? null : "plot")
-            }
-            className={cn(
-              "h-11 w-11 rounded-full flex items-center justify-center border shadow-xl backdrop-blur-md transition-all duration-300 hover:scale-110 cursor-pointer group relative",
-              activeDrawer === "plot"
-                ? "bg-primary border-primary text-primary-foreground shadow-primary/10"
-                : "bg-card/85 dark:bg-card/65 border-border/45 text-muted-foreground hover:text-foreground hover:border-primary/30",
+            {/* World Dossier rendering */}
+            {activeDrawer === "world" && (
+              <div className="space-y-4">
+                {allWorldElements
+                  .filter(
+                    (w) =>
+                      w.name
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      w.type
+                        .toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()) ||
+                      w.description
+                        ?.toLowerCase()
+                        .includes(drawerSearchQuery.toLowerCase()),
+                  )
+                  .map((elem) => (
+                    <div
+                      key={elem.id}
+                      className="p-4 rounded-xl border border-border/40 bg-background/45 shadow-sm space-y-3 relative overflow-hidden "
+                    >
+                      <div className="book-binding-line" />
+                      <div className="flex items-start gap-3 pl-3">
+                        {elem.imageUrl ? (
+                          <img
+                            src={elem.imageUrl}
+                            alt={elem.name}
+                            className="h-10 w-10 rounded-lg object-cover border border-border/30 flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded-lg bg-secondary/40 border border-border/30 flex items-center justify-center flex-shrink-0">
+                            <Globe className="h-4.5 w-4.5 text-muted-foreground/30" />
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-bold text-sm text-foreground">
+                            {elem.name}
+                          </h3>
+                          <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
+                            {elem.type}
+                          </span>
+                        </div>
+                      </div>
+                      {elem.description && (
+                        <p className="text-xs font-sans text-muted-foreground leading-relaxed pl-3 border-t border-border/20 pt-2">
+                          {elem.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                {allWorldElements.filter((w) =>
+                  w.name
+                    .toLowerCase()
+                    .includes(drawerSearchQuery.toLowerCase()),
+                ).length === 0 && (
+                  <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
+                    {t({
+                      de: "Keine Weltelemente gefunden",
+                      en: "No world elements found",
+                    })}
+                  </span>
+                )}
+              </div>
             )}
-            title={t({ de: "Handlungs-Referenz", en: "Plot reference" })}
-          >
-            <Map className="h-4.5 w-4.5" />
-            <span className="absolute right-13 bg-primary text-primary-foreground border border-primary/10 text-[9px] uppercase font-sans font-black tracking-wider px-2 py-0.5 rounded-md shadow-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-              {t({ de: "Handlung", en: "Plot" })}
-            </span>
-          </button>
-
-          <button
-            onClick={() =>
-              setActiveDrawer(activeDrawer === "world" ? null : "world")
-            }
-            className={cn(
-              "h-11 w-11 rounded-full flex items-center justify-center border shadow-xl backdrop-blur-md transition-all duration-300 hover:scale-110 cursor-pointer group relative",
-              activeDrawer === "world"
-                ? "bg-primary border-primary text-primary-foreground shadow-primary/10"
-                : "bg-card/85 dark:bg-card/65 border-border/45 text-muted-foreground hover:text-foreground hover:border-primary/30",
-            )}
-            title={t({
-              de: "Weltelement-Referenz",
-              en: "World element reference",
-            })}
-          >
-            <Globe className="h-4.5 w-4.5" />
-            <span className="absolute right-13 bg-primary text-primary-foreground border border-primary/10 text-[9px] uppercase font-sans font-black tracking-wider px-2 py-0.5 rounded-md shadow-md opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-              {t({ de: "Welt", en: "World" })}
-            </span>
-          </button>
-        </div>
+          </div>
+        </ChapterToolPanel>
       )}
     </div>
   );

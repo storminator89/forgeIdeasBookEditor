@@ -1,26 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
+import { useSearchParams } from "next/navigation";
 import {
-  ArrowDownAZ,
-  ArrowRight,
+  ArrowDownWideNarrow,
   ArrowUpRight,
   BookOpen,
-  FileText,
+  ChevronDown,
+  Heart,
   LayoutGrid,
   List,
   Loader2,
+  MoreHorizontal,
+  PenLine,
   Plus,
   Search,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -29,120 +30,194 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BookCover } from "@/components/book-cover";
+import LibrarySpotlight from "@/components/LibrarySpotlight";
 import { useI18n } from "@/components/locale-provider";
-import { cn } from "@/lib/utils";
+import {
+  chapterToResume,
+  collectBooks,
+  genres,
+  projectWords,
+  readVisit,
+  type LibraryBook as Book,
+  type Shelf,
+  type SortOrder,
+  type Visits,
+} from "@/lib/library";
 
-type Book = {
-  id: string;
-  title: string;
-  author: string | null;
-  description: string | null;
-  genre: string | null;
-  updatedAt: string;
-  createdAt: string;
-  coverUrl: string | null;
-  _count: { chapters: number; characters: number };
-};
+const favoriteKey = "forge-library-favorites";
+
+function readFavorites(): Set<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
+    if (Array.isArray(ids))
+      return new Set(ids.filter((id) => typeof id === "string"));
+  } catch {
+    // The library stays usable when local storage is unavailable.
+  }
+  return new Set();
+}
 
 export default function BooksPage() {
+  const filter = useSearchParams().get("shelf");
+  const shelf: Shelf =
+    filter === "favorites" || filter === "recent" ? filter : "all";
+  return <Collection key={shelf} shelf={shelf} />;
+}
+
+function Collection({ shelf }: { shelf: Shelf }) {
   const { t, intlLocale } = useI18n();
   const [books, setBooks] = useState<Book[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [genre, setGenre] = useState("all");
-  const [sortBy, setSortBy] = useState("updated");
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [genre, setGenre] = useState("");
+  const [sort, setSort] = useState<SortOrder>(
+    shelf === "recent" ? "opened" : "updated",
+  );
   const [view, setView] = useState<"grid" | "list">("grid");
   const [deleteBook, setDeleteBook] = useState<Book | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [visits, setVisits] = useState<Visits>(new Map());
 
-  const loadBooks = useCallback(async () => {
+  const loadBooks = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
     setLoadError(false);
     try {
-      const response = await fetch("/api/books");
+      const response = await fetch("/api/books", { signal });
       if (!response.ok) throw new Error("Unable to load books");
-      setBooks(await response.json());
+      const data: Book[] = await response.json();
+      if (!signal?.aborted) setBooks(data);
     } catch {
-      setLoadError(true);
+      if (!signal?.aborted) setLoadError(true);
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
   }, []);
   useEffect(() => {
-    void loadBooks();
-  }, [loadBooks]);
-  useEffect(() => {
+    const controller = new AbortController();
+    void loadBooks(controller.signal);
     try {
-      const saved = localStorage.getItem("forge-library-view");
-      if (saved === "list") setView(saved);
+      if (localStorage.getItem("forge-library-view") === "list")
+        setView("list");
     } catch {
-      /* Storage may be unavailable. */
+      /* Use the default layout. */
     }
-  }, []);
+    return () => controller.abort();
+  }, [loadBooks]);
+
+  useEffect(() => {
+    function refresh() {
+      const recent: Visits = new Map();
+      for (const book of books) {
+        const visit = readVisit(book.id);
+        if (visit && book.chapters.some((chapter) => chapter.id === visit.id))
+          recent.set(book.id, visit);
+      }
+      setVisits(recent);
+      setFavorites(readFavorites());
+    }
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [books]);
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        !deleteBook &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [deleteBook]);
+
   const changeView = (value: "grid" | "list") => {
     setView(value);
     try {
       localStorage.setItem("forge-library-view", value);
     } catch {
-      /* Keep session preference. */
+      /* Session only. */
     }
   };
-  const genres = useMemo(
+  const toggleFavorite = (id: string) => {
+    const next = new Set(favorites);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setFavorites(next);
+    try {
+      localStorage.setItem(favoriteKey, JSON.stringify([...next]));
+    } catch {
+      toast.info(
+        t({
+          de: "Favoriten können hier nur vorübergehend gespeichert werden.",
+          en: "Favorites are temporary on this device.",
+        }),
+      );
+    }
+  };
+
+  const genreOptions = useMemo(
     () =>
-      Array.from(
-        new Set(
+      [
+        ...new Set(
           books
-            .map((b) => b.genre)
-            .filter((value): value is string => Boolean(value)),
+            .map((book) => book.genre?.trim())
+            .filter((value): value is string => !!value),
         ),
-      ).sort((a, b) => a.localeCompare(b, intlLocale)),
+      ].sort((a, b) => a.localeCompare(b, intlLocale)),
     [books, intlLocale],
   );
-  const filteredBooks = useMemo(
+  const filtered = useMemo(
     () =>
-      books
-        .filter((book) => {
-          const text = [book.title, book.description, book.genre, book.author]
-            .filter(Boolean)
-            .join(" ")
-            .toLocaleLowerCase(intlLocale);
-          return (
-            text.includes(searchQuery.trim().toLocaleLowerCase(intlLocale)) &&
-            (genre === "all" || book.genre === genre)
-          );
-        })
-        .sort((a, b) =>
-          sortBy === "title"
-            ? a.title.localeCompare(b.title, intlLocale)
-            : new Date(
-                sortBy === "newest" ? b.createdAt : b.updatedAt,
-              ).getTime() -
-              new Date(
-                sortBy === "newest" ? a.createdAt : a.updatedAt,
-              ).getTime(),
-        ),
-    [books, searchQuery, genre, sortBy, intlLocale],
+      collectBooks(books, {
+        locale: intlLocale,
+        query,
+        genre,
+        shelf,
+        sort,
+        favorites,
+        visits,
+      }),
+    [books, intlLocale, query, genre, shelf, sort, favorites, visits],
   );
-  const latestBook = useMemo(
-    () =>
-      [...books].sort(
-        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-      )[0],
-    [books],
-  );
-  const totals = books.reduce(
-    (sum, book) => ({
-      chapters: sum.chapters + book._count.chapters,
-      characters: sum.characters + book._count.characters,
-    }),
-    { chapters: 0, characters: 0 },
-  );
-  const resetFilters = () => {
-    setSearchQuery("");
-    setGenre("all");
-  };
+  const latest = books.reduce<Book | undefined>((best, book) => {
+    const time = visits.get(book.id)?.openedAt ?? 0;
+    return !best || time > (visits.get(best.id)?.openedAt ?? 0) ? book : best;
+  }, undefined);
+  const hasFilters = !!(query.trim() || genre);
+  const empty = !isLoading && !loadError && !books.length && shelf === "all";
+  const shelfTitle =
+    shelf === "favorites"
+      ? t({ de: "Favoriten", en: "Favorites" })
+      : shelf === "recent"
+        ? t({ de: "Zuletzt geöffnet", en: "Recently opened" })
+        : t({ de: "Meine Bücher", en: "My books" });
+  const sortOptions: { value: SortOrder; label: string }[] = [
+    {
+      value: "updated",
+      label: t({ de: "Zuletzt bearbeitet", en: "Last modified" }),
+    },
+    { value: "newest", label: t({ de: "Neueste zuerst", en: "Newest first" }) },
+    { value: "title", label: t({ de: "Titel A–Z", en: "Title A–Z" }) },
+    ...(shelf === "recent"
+      ? [{ value: "opened" as const, label: shelfTitle }]
+      : []),
+  ];
   const handleDelete = async () => {
     if (!deleteBook) return;
     setIsDeleting(true);
@@ -154,11 +229,14 @@ export default function BooksPage() {
       setBooks((previous) =>
         previous.filter((book) => book.id !== deleteBook.id),
       );
+      if (favorites.has(deleteBook.id)) toggleFavorite(deleteBook.id);
       if (
-        genre === deleteBook.genre &&
-        books.filter((book) => book.genre === genre).length === 1
+        genre &&
+        !books.some(
+          (book) => book.id !== deleteBook.id && book.genre?.trim() === genre,
+        )
       )
-        setGenre("all");
+        setGenre("");
       setDeleteBook(null);
       toast.success(
         t({ de: "Buchprojekt gelöscht", en: "Book project deleted" }),
@@ -177,334 +255,220 @@ export default function BooksPage() {
 
   return (
     <main className="library-page">
-      <div className="page-heading">
-        <div>
-          <h1>
-            {t({
-              de: "Bibliothek",
-              en: "Library",
-            })}
-          </h1>
-
-        </div>
-        <Link
-          href="/books/new"
-          className={cn(buttonVariants({ size: "lg" }), "new-project-button")}
-        >
-          <Plus size={18} />
-          {t({ de: "Neues Buch", en: "New book" })}
-        </Link>
-      </div>
-
-      {latestBook && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/40 bg-card/50 p-5 mb-6">
-          <h2 className="font-semibold">{latestBook.title}</h2>
-          <Link href={`/books/${latestBook.id}` as Route} className={buttonVariants({ variant: "outline" })}>
-            {t({ de: "Weiterschreiben", en: "Keep writing" })}
-            <ArrowUpRight size={16} />
-          </Link>
-        </section>
+      {shelf === "all" && !isLoading && !loadError && (
+        <LibrarySpotlight
+          book={latest}
+          visit={latest && visits.get(latest.id)}
+        />
       )}
-
-      <div
-        className="library-stats"
-        aria-label={t({
-          de: "Deine Bibliothek in Zahlen",
-          en: "Your library in numbers",
-        })}
-      >
-        {[
-          {
-            icon: BookOpen,
-            value: books.length,
-            label: t({ de: "Buchprojekte", en: "Book projects" }),
-            tone: "mint",
-          },
-          {
-            icon: FileText,
-            value: totals.chapters,
-            label: t({ de: "Kapitel", en: "Chapters" }),
-            tone: "violet",
-          },
-          {
-            icon: Users,
-            value: totals.characters,
-            label: t({
-              de: "Charaktere",
-              en: "Characters",
-            }),
-            tone: "peach",
-          },
-        ].map(({ icon: Icon, value, label, tone }) => (
-          <div className="library-stat" key={tone}>
-            <span className={`stat-icon stat-${tone}`}>
-              <Icon size={20} />
-            </span>
-            <div>
-              <strong>
-                {isLoading
-                  ? "—"
-                  : loadError
-                    ? "—"
-                    : value.toLocaleString(intlLocale)}
-              </strong>
-              <span>{label}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <section
-        className="library-collection"
-        aria-labelledby="collection-heading"
-      >
-        <div className="collection-heading">
+      {empty ? (
+        <section className="starter-grid" aria-labelledby="genres-title">
+          <h2 id="genres-title">
+            {t({ de: "Mit einem Genre starten", en: "Start with a genre" })}
+          </h2>
           <div>
-            <h2 id="collection-heading">
-              {t({ de: "Buchprojekte", en: "Book projects" })}
-              <span>{isLoading ? "…" : books.length}</span>
-            </h2>
-
-          </div>
-          <div
-            className="view-switch"
-            role="group"
-            aria-label={t({ de: "Ansicht", en: "View" })}
-          >
-            <button
-              onClick={() => changeView("grid")}
-              aria-pressed={view === "grid"}
-              aria-label={t({ de: "Kartenansicht", en: "Grid view" })}
-            >
-              <LayoutGrid size={17} />
-            </button>
-            <button
-              onClick={() => changeView("list")}
-              aria-pressed={view === "list"}
-              aria-label={t({ de: "Listenansicht", en: "List view" })}
-            >
-              <List size={19} />
-            </button>
-          </div>
-        </div>
-        <div className="collection-toolbar">
-          <div className="library-search">
-            <Search size={18} />
-            <Input
-              id="book-search"
-              aria-label={t({
-                de: "Bibliothek durchsuchen",
-                en: "Search library",
-              })}
-              placeholder={t({
-                de: "Titel, Genre oder Idee suchen …",
-                en: "Search title, genre or idea …",
-              })}
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                aria-label={t({ de: "Suche löschen", en: "Clear search" })}
+            {genres.map((item, index) => (
+              <Link
+                key={item.de}
+                href={`/books/new?template=${index}` as Route}
+                className="starter"
+                data-edition={index}
               >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-          <div className="library-sort">
-            <ArrowDownAZ size={16} />
-            <select
-              aria-label={t({ de: "Sortieren nach", en: "Sort by" })}
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value)}
-            >
-              <option value="updated">
-                {t({ de: "Zuletzt bearbeitet", en: "Recently updated" })}
-              </option>
-              <option value="newest">
-                {t({ de: "Zuletzt erstellt", en: "Newest created" })}
-              </option>
-              <option value="title">
-                {t({ de: "Titel A–Z", en: "Title A–Z" })}
-              </option>
-            </select>
-          </div>
-        </div>
-        {genres.length > 0 && (
-          <div
-            className="genre-filters"
-            role="group"
-            aria-label={t({ de: "Nach Genre filtern", en: "Filter by genre" })}
-          >
-            {["all", ...genres].map((value) => (
-              <button
-                key={value}
-                onClick={() => setGenre(value)}
-                aria-pressed={genre === value}
-              >
-                {value === "all"
-                  ? t({ de: "Alle Projekte", en: "All projects" })
-                  : value}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="sr-only" role="status" aria-live="polite">
-          {!isLoading &&
-            t(
-              {
-                de: "{{count}} Buchprojekte gefunden",
-                en: "{{count}} book projects found",
-              },
-              { count: filteredBooks.length },
-            )}
-        </div>
-        {isLoading ? (
-          <div
-            className="book-grid"
-            aria-busy="true"
-            aria-label={t({
-              de: "Bibliothek wird geladen",
-              en: "Loading library",
-            })}
-          >
-            {[1, 2, 3].map((key) => (
-              <div className="book-skeleton" key={key}>
-                <div />
-                <span />
-                <span />
-              </div>
-            ))}
-          </div>
-        ) : loadError ? (
-          <div className="library-empty" role="alert">
-            <BookOpen size={32} />
-            <h3>
-              {t({
-                de: "Deine Bibliothek ist gerade nicht erreichbar.",
-                en: "Your library is currently unavailable.",
-              })}
-            </h3>
-
-            <Button onClick={() => void loadBooks()}>
-              {t({ de: "Erneut versuchen", en: "Try again" })}
-            </Button>
-          </div>
-        ) : filteredBooks.length === 0 ? (
-          <div className="library-empty">
-            <span className="empty-icon">
-              {books.length ? <Search size={30} /> : <FeatherIcon />}
-            </span>
-            <h3>
-              {books.length
-                ? t({
-                    de: "Keine Ergebnisse.",
-                    en: "No results.",
-                  })
-                : t({
-                    de: "Noch keine Bücher.",
-                    en: "No books yet.",
-                  })}
-            </h3>
-
-            {books.length ? (
-              <Button variant="outline" onClick={resetFilters}>
-                {t({ de: "Filter zurücksetzen", en: "Reset filters" })}
-              </Button>
-            ) : (
-              <Link href="/books/new" className={buttonVariants()}>
-                <Plus size={17} />
-                {t({
-                  de: "Erstes Buch erstellen",
-                  en: "Create your first book",
-                })}
+                <span>{t(item)}</span>
+                <ArrowUpRight size={19} />
               </Link>
-            )}
-          </div>
-        ) : (
-          <div className={cn(view === "grid" ? "book-grid" : "book-list")}>
-            {filteredBooks.map((book) => (
-              <article className="library-book" key={book.id}>
-                <Link
-                  className="book-open-link"
-                  href={`/books/${book.id}` as Route}
-                  aria-label={t(
-                    { de: "{{title}} öffnen", en: "Open {{title}}" },
-                    { title: book.title },
-                  )}
-                >
-                  <div className="book-art-stage">
-                    <BookCover
-                      title={book.title}
-                      genre={book.genre}
-                      coverUrl={book.coverUrl}
-                      decorative
-                    />
-                    <span className="book-open-indicator">
-                      <ArrowUpRight size={19} />
-                    </span>
-                  </div>
-                  <div className="book-details">
-                    <span className="book-genre">
-                      {book.genre ||
-                        t({ de: "Deine Geschichte", en: "Your story" })}
-                    </span>
-                    <h3>{book.title}</h3>
-                    {book.description && <p>{book.description}</p>}
-                    <div className="book-meta">
-                      <span>
-                        <FileText size={13} />
-                        {book._count.chapters}{" "}
-                        {t({ de: "Kapitel", en: "chapters" })}
-                      </span>
-                      <span>
-                        <Users size={13} />
-                        {book._count.characters}
-                      </span>
-                    </div>
-                    <div className="book-date">
-                      <time dateTime={book.updatedAt}>
-                        {new Date(book.updatedAt).toLocaleDateString(
-                          intlLocale,
-                          { day: "numeric", month: "short", year: "numeric" },
-                        )}
-                      </time>
-                      <ArrowRight size={16} />
-                    </div>
-                  </div>
-                </Link>
-                <button
-                  className="book-delete"
-                  aria-label={t(
-                    { de: "{{title}} löschen", en: "Delete {{title}}" },
-                    { title: book.title },
-                  )}
-                  onClick={() => setDeleteBook(book)}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </article>
             ))}
-            <Link href="/books/new" className="add-book-card">
-              <span>
-                <Plus size={25} />
-              </span>
-              <strong>
-                {t({
-                  de: "Neues Buch",
-                  en: "New book",
-                })}
-              </strong>
-
-              <span className="add-book-action">
-                {t({ de: "Buch erstellen", en: "Create book" })}
-                <ArrowUpRight size={15} />
-              </span>
+          </div>
+        </section>
+      ) : (
+        <section className="collection" aria-labelledby="collection-heading">
+          <div className="collection-heading">
+            <h2 id="collection-heading">
+              {shelfTitle}
+              {!isLoading && !loadError && <span>{filtered.length}</span>}
+            </h2>
+            <Link href="/books/new" className={buttonVariants()}>
+              <Plus size={18} /> {t({ de: "Neues Buch", en: "New book" })}
             </Link>
           </div>
-        )}
-      </section>
+          <div className="collection-toolbar">
+            <div className="library-search">
+              <Search size={17} />
+              <input
+                ref={inputRef}
+                id="book-search"
+                type="text"
+                autoComplete="off"
+                aria-label={t({
+                  de: "Bibliothek durchsuchen",
+                  en: "Search library",
+                })}
+                placeholder={t({
+                  de: "Bücher durchsuchen …",
+                  en: "Search books …",
+                })}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setQuery("");
+                }}
+              />
+              {query ? (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label={t({ de: "Suche löschen", en: "Clear search" })}
+                >
+                  <X size={16} />
+                </button>
+              ) : (
+                <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
+              )}
+            </div>
+            <div className="library-filter">
+              <select
+                aria-label={t({
+                  de: "Nach Genre filtern",
+                  en: "Filter by genre",
+                })}
+                value={genre}
+                onChange={(event) => setGenre(event.target.value)}
+              >
+                <option value="">
+                  {t({ de: "Alle Genres", en: "All genres" })}
+                </option>
+                {genreOptions.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+              <ChevronDown size={15} />
+            </div>
+            <div className="library-filter sort">
+              <ArrowDownWideNarrow size={16} />
+              <select
+                aria-label={t({ de: "Sortieren nach", en: "Sort by" })}
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortOrder)}
+              >
+                {sortOptions.map((option) => (
+                  <option value={option.value} key={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} />
+            </div>
+            <div
+              className="view-switch"
+              role="group"
+              aria-label={t({ de: "Ansicht", en: "View" })}
+            >
+              <button
+                onClick={() => changeView("grid")}
+                aria-pressed={view === "grid"}
+                aria-label={t({ de: "Kartenansicht", en: "Grid view" })}
+              >
+                <LayoutGrid size={17} />
+              </button>
+              <button
+                onClick={() => changeView("list")}
+                aria-pressed={view === "list"}
+                aria-label={t({ de: "Listenansicht", en: "List view" })}
+              >
+                <List size={19} />
+              </button>
+            </div>
+          </div>
+          <div className="sr-only" role="status">
+            {!isLoading &&
+              !loadError &&
+              t(
+                {
+                  de: "{{count}} Buchprojekte gefunden",
+                  en: "{{count}} book projects found",
+                },
+                { count: filtered.length },
+              )}
+          </div>
+          {isLoading ? (
+            <div
+              className="book-grid"
+              aria-busy="true"
+              aria-label={t({
+                de: "Bibliothek wird geladen",
+                en: "Loading library",
+              })}
+            >
+              {[1, 2, 3, 4].map((key) => (
+                <div className="book-skeleton" key={key} />
+              ))}
+            </div>
+          ) : loadError ? (
+            <div className="library-empty" role="alert">
+              <BookOpen size={32} />
+              <h3>
+                {t({
+                  de: "Deine Bibliothek ist gerade nicht erreichbar.",
+                  en: "Your library is currently unavailable.",
+                })}
+              </h3>
+              <Button onClick={() => void loadBooks()}>
+                {t({ de: "Erneut versuchen", en: "Try again" })}
+              </Button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="library-empty">
+              {hasFilters ? <Search size={28} /> : <BookOpen size={28} />}
+              <h3>
+                {hasFilters
+                  ? t({ de: "Keine Treffer", en: "No matches" })
+                  : shelf === "favorites"
+                    ? t({
+                        de: "Markiere Bücher mit dem Herz.",
+                        en: "Tap the heart to save a book.",
+                      })
+                    : t({
+                        de: "Hier erscheinen Bücher, sobald du ein Kapitel öffnest.",
+                        en: "Open a chapter to see the book here.",
+                      })}
+              </h3>
+              {hasFilters ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setGenre("");
+                  }}
+                >
+                  {t({ de: "Filter zurücksetzen", en: "Reset filters" })}
+                </Button>
+              ) : (
+                <Link
+                  href="/books"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {t({ de: "Zur Bibliothek", en: "Back to library" })}
+                </Link>
+              )}
+            </div>
+          ) : (
+            <div className={view === "grid" ? "book-grid" : "book-list"}>
+              {filtered.map((book) => (
+                <BookEntry
+                  key={book.id}
+                  book={book}
+                  favorite={favorites.has(book.id)}
+                  lastId={visits.get(book.id)?.id}
+                  onFavorite={() => toggleFavorite(book.id)}
+                  onDelete={() => setDeleteBook(book)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <Dialog
         open={Boolean(deleteBook)}
         onOpenChange={(open) => {
@@ -549,6 +513,129 @@ export default function BooksPage() {
   );
 }
 
-function FeatherIcon() {
-  return <BookOpen size={22} strokeWidth={1.5} />;
+function BookEntry({
+  book,
+  lastId,
+  favorite,
+  onFavorite,
+  onDelete,
+}: {
+  book: Book;
+  lastId?: string;
+  favorite: boolean;
+  onFavorite: () => void;
+  onDelete: () => void;
+}) {
+  const { t, intlLocale } = useI18n();
+  const chapter = chapterToResume(book.chapters, lastId);
+  const title = book.title;
+  const count = book._count.chapters;
+  const words = projectWords(book);
+  const complete =
+    count && book.chapters.every((item) => item.status === "completed");
+  const status = complete
+    ? t({ de: "Fertig", en: "Complete" })
+    : words || book.chapters.some((item) => item.status !== "draft")
+      ? t({ de: "In Arbeit", en: "In progress" })
+      : t({ de: "Entwurf", en: "Draft" });
+  return (
+    <article className="library-book">
+      <Link
+        className="book-open-link"
+        href={`/books/${book.id}` as Route}
+        aria-label={t(
+          { de: "{{title}} öffnen", en: "Open {{title}}" },
+          { title },
+        )}
+      >
+        <div className="book-art-stage">
+          <BookCover
+            title={title}
+            genre={book.genre}
+            coverUrl={book.coverUrl}
+            decorative
+          />
+        </div>
+        <div className="book-details">
+          <div className="book-genre">
+            {book.genre?.trim() || t({ de: "Manuskript", en: "Manuscript" })}
+          </div>
+          <h3 title={title}>{title}</h3>
+          <div className="book-meta">
+            <span>
+              {count}{" "}
+              {t({ de: "Kapitel", en: count === 1 ? "chapter" : "chapters" })}
+            </span>
+            <span>
+              {words.toLocaleString(intlLocale)}{" "}
+              {t({
+                de: words === 1 ? "Wort" : "Wörter",
+                en: words === 1 ? "word" : "words",
+              })}
+            </span>
+          </div>
+        </div>
+        <div className="book-date">
+          <span data-state={complete ? "done" : words ? "writing" : "draft"}>
+            {status}
+          </span>
+          <time dateTime={book.updatedAt}>
+            {new Date(book.updatedAt).toLocaleDateString(intlLocale, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </time>
+        </div>
+      </Link>
+      <button
+        className="favorite-book"
+        aria-pressed={favorite}
+        onClick={onFavorite}
+        aria-label={t(
+          { de: "{{title}} als Favorit", en: "Favorite {{title}}" },
+          { title },
+        )}
+        title={
+          favorite
+            ? t({ de: "Aus Favoriten entfernen", en: "Remove from favorites" })
+            : t({ de: "Zu Favoriten", en: "Add to favorites" })
+        }
+      >
+        <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className="book-menu"
+          aria-label={t(
+            { de: "Aktionen für {{title}}", en: "Actions for {{title}}" },
+            { title },
+          )}
+        >
+          <MoreHorizontal size={19} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {chapter && (
+            <DropdownMenuItem
+              render={
+                <Link
+                  href={`/books/${book.id}/chapter/${chapter.id}` as Route}
+                />
+              }
+            >
+              <PenLine /> {t({ de: "Weiterschreiben", en: "Keep writing" })}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            render={<Link href={`/books/${book.id}?tab=preview` as Route} />}
+          >
+            <BookOpen /> {t({ de: "Buchvorschau", en: "Book preview" })}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2 /> {t({ de: "Buch löschen", en: "Delete book" })}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </article>
+  );
 }

@@ -439,6 +439,7 @@ export default function GlobalSearch({
         <>
             {/* Trigger Button */}
             <button
+                aria-label={t({ de: "Buch durchsuchen", en: "Search book" })}
                 onClick={() => setIsOpen(true)}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg border border-transparent hover:border-border transition-all"
             >

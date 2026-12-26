@@ -1,0 +1,444 @@
+.chapter-writing-view {
+  --measure: 868px;
+  --reading-font: var(--display);
+  overflow: hidden;
+}
+.chapter-writing-view[data-font="sans"] {
+  --reading-font: var(--font-studio), sans-serif;
+}
+.chapter-writing-view[data-width="narrow"] {
+  --measure: 740px;
+}
+.chapter-writing-view[data-width="wide"] {
+  --measure: 1060px;
+}
+.chapter-writing-main {
+  container-type: inline-size;
+}
+.chapter-writing-header,
+.chapter-writing-footer {
+  flex-shrink: 0;
+  gap: 14px;
+  padding: 12px 24px;
+  background: var(--card);
+  border-color: var(--border);
+}
+.chapter-writing-breadcrumb,
+.chapter-writing-breadcrumb button,
+.chapter-writing-breadcrumb a,
+.reading-button,
+.reference-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chapter-writing-breadcrumb {
+  min-width: 0;
+  font-size: 14px;
+}
+.chapter-writing-breadcrumb a,
+.chapter-writing-breadcrumb button {
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 36px;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+.chapter-writing-breadcrumb a:nth-child(2) {
+  min-width: 0;
+  color: var(--muted-foreground);
+}
+.chapter-writing-breadcrumb a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chapter-writing-breadcrumb a:first-child {
+  padding: 8px;
+}
+.chapter-writing-breadcrumb button:hover,
+.chapter-writing-breadcrumb a:hover {
+  background: var(--secondary);
+  border-radius: 6px;
+}
+.chapter-writing-actions {
+  gap: 3px;
+  flex: none;
+}
+.chapter-writing-actions > button,
+.reading-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 10px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  box-shadow: none;
+  width: auto;
+  font-size: 13px;
+  font-weight: 530;
+  white-space: nowrap;
+}
+.chapter-writing-actions > button span {
+  margin: 0;
+}
+.chapter-writing-actions > button svg {
+  color: inherit;
+}
+.chapter-writing-actions > button:nth-of-type(2) svg {
+  color: var(--gold);
+}
+.chapter-writing-actions
+  > button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]),
+.reading-button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.chapter-writing-actions .chapter-save-state {
+  font-size: 12px;
+  max-width: 160px;
+  line-height: 1.35;
+}
+.chapter-writing-actions .chapter-save-state:not([data-error="true"])::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  background: #679681;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.chapter-writing-scroll {
+  padding: 28px 20px;
+  scrollbar-gutter: stable both-edges;
+}
+.chapter-writing-sheet {
+  max-width: var(--measure);
+  min-height: 100%;
+  padding: clamp(28px, 5cqw, 68px);
+  border-radius: 14px;
+  border-color: var(--border);
+  box-shadow: var(--paper-shadow);
+}
+.chapter-writing-sheet .chapter-number {
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+}
+.chapter-writing-sheet .chapter-number::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: var(--gold);
+}
+.chapter-writing-sheet > [data-slot="input"] {
+  margin-bottom: 22px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font: 530 clamp(32px, 3.8cqw, 44px)/1.3 var(--display);
+  letter-spacing: -0.04em;
+  height: auto;
+  text-overflow: ellipsis;
+  box-shadow: none;
+}
+.chapter-writing-sheet > [data-slot="input"]:focus {
+  box-shadow: 0 1px var(--ring);
+}
+.chapter-body > div {
+  background: transparent;
+  border: 0;
+}
+.chapter-body .format-tools {
+  position: sticky;
+  top: -28px;
+  z-index: 5;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 6px 2px;
+  border: solid var(--border);
+  border-width: 1px 0;
+  border-radius: 0;
+  background: var(--card);
+  margin-bottom: 22px;
+  color: var(--muted-foreground);
+}
+.chapter-body .format-tools > div {
+  flex-shrink: 0;
+}
+.chapter-body .format-tools button {
+  padding: 0;
+  height: 34px;
+  width: 34px;
+}
+.chapter-body .format-tools button[aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--accent);
+}
+.chapter-body .ProseMirror {
+  padding: 0;
+  outline: 0;
+  min-height: 52dvh;
+  text-align: start;
+  color: var(--foreground);
+  letter-spacing: 0;
+  font: 400 var(--reading-size)/1.8 var(--reading-font);
+}
+.chapter-body .ProseMirror p {
+  font-family: inherit;
+  line-height: inherit;
+  text-align: start;
+  margin: 0 0 0.95em;
+}
+.chapter-writing-sheet > [aria-hidden="false"] {
+  padding-left: 0;
+}
+.chapter-writing-sheet > [aria-hidden="true"] {
+  display: none;
+}
+.chapter-writing-footer {
+  padding-block: 9px;
+}
+.chapter-writing-footer > div {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chapter-writing-footer select {
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  min-height: 32px;
+}
+.chapter-writing-footer a {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 8px;
+  border-radius: 6px;
+}
+.chapter-writing-footer a:hover {
+  background: var(--secondary);
+}
+.chapter-tool-panel {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: 384px;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-left: 1px solid;
+  color: var(--foreground);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--card);
+  box-shadow: none;
+  border-color: var(--border);
+}
+.chapter-tool-panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+.chapter-tool-panel::backdrop {
+  background: #09162955;
+}
+.chapter-tool-panel > div:nth-child(2) {
+  flex-shrink: 0;
+}
+.chapter-tool-panel > div:nth-child(3) {
+  min-height: 0;
+}
+.reading-settings {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  width: min(315px, 100vw - 20px);
+  max-height: var(--available-height);
+  overflow: auto;
+  box-shadow: 0 12px 40px #10233820;
+}
+.reading-settings h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.reading-settings p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.reading-settings fieldset {
+  margin-top: 16px;
+}
+.reading-settings legend {
+  font-weight: 600;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.reading-settings fieldset div {
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--secondary);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.reading-settings button,
+.reading-settings output {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 550;
+  font-size: 13px;
+  gap: 6px;
+  border-radius: 6px;
+  flex: 1;
+}
+.reading-settings button[aria-pressed="true"] {
+  background: var(--card);
+  box-shadow: 0 1px 3px #16223514;
+}
+.reading-settings button:disabled {
+  opacity: 0.4;
+}
+.reading-settings > button {
+  color: var(--muted-foreground);
+  margin: 14px auto -6px;
+  padding-inline: 10px;
+}
+.reading-settings button:hover {
+  background: var(--accent);
+}
+@container (max-width: 1260px) {
+  .chapter-writing-actions > button > span:not(.sr-only) {
+    display: none;
+  }
+  .chapter-writing-actions > button {
+    width: 37px;
+    padding: 0;
+  }
+}
+@container (max-width: 900px) {
+  .chapter-writing-footer > div:first-child {
+    gap: 10px;
+  }
+  .chapter-writing-footer
+    > div:first-child
+    > :is(:nth-child(6), :nth-child(7), :nth-child(8)) {
+    display: none;
+  }
+  .chapter-writing-header,
+  .chapter-writing-footer {
+    padding-inline: 14px;
+  }
+}
+@container (max-width: 760px) {
+  .chapter-writing-header {
+    display: grid;
+    row-gap: 4px;
+    padding: 7px 12px;
+  }
+  .chapter-writing-breadcrumb {
+    gap: 4px;
+  }
+  .chapter-writing-actions {
+    display: contents;
+  }
+  .chapter-writing-header {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    justify-items: center;
+    column-gap: 0;
+  }
+  .chapter-writing-breadcrumb {
+    grid-column: 1/6;
+    width: 100%;
+  }
+  .chapter-writing-actions .chapter-save-state {
+    grid-column: 6/9;
+    width: 100%;
+    text-align: right;
+    margin: 0;
+    font-size: 11px;
+  }
+  .chapter-writing-actions > button {
+    width: min(100%, 42px);
+  }
+  .chapter-writing-footer {
+    padding: 7px 10px max(7px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .chapter-writing-footer > div:first-child {
+    gap: 7px;
+  }
+  .chapter-writing-footer
+    > div:first-child
+    > :is(:nth-child(2), :nth-child(3)) {
+    display: none;
+  }
+  .chapter-writing-footer > div:last-child {
+    gap: 1px;
+  }
+  .chapter-writing-footer a {
+    font-size: 0;
+  }
+  .chapter-writing-footer a svg {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+  }
+  .chapter-writing-scroll {
+    padding: 0;
+    background: var(--card);
+    scrollbar-gutter: auto;
+  }
+  .chapter-writing-sheet {
+    border: 0;
+    border-radius: 0;
+    padding: 28px 5cqw;
+    box-shadow: none;
+  }
+  .chapter-body .format-tools {
+    top: 0;
+  }
+  .chapter-writing-main .chapter-focus-bar {
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+  }
+}
+@container (max-width: 490px) {
+  .chapter-writing-breadcrumb a:first-child,
+  .chapter-writing-breadcrumb > div {
+    display: none;
+  }
+  .chapter-writing-breadcrumb button {
+    padding: 3px;
+    gap: 2px;
+  }
+}
+@container (max-width: 365px) {
+  .chapter-writing-footer
+    > div:first-child
+    > :is(:nth-child(4), :nth-child(5)) {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .chapter-tool-panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(100%, 420px);
+    box-shadow: -12px 0 32px #10233815;
+  }
+}

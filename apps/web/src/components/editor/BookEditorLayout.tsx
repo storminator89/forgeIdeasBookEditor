@@ -545,7 +545,7 @@ export default function BookEditorLayout({ book: initialBook }: Props) {
             onNavigateToTab={(tab) => setActiveTab(tab as Tab)}
           />
         </div>
-        <span className="sidebar-eyebrow">STORY WORKSPACE</span>
+        <span className="sidebar-eyebrow">{t({ de: "Buchbereiche", en: "Book sections" })}</span>
         <nav
           className="book-tab-nav"
           aria-label={t({ de: "Buchbereiche", en: "Book sections" })}
@@ -629,8 +629,7 @@ export default function BookEditorLayout({ book: initialBook }: Props) {
             <strong>{tabs.find((tab) => tab.id === activeTab)?.label}</strong>
           </span>
           <span className="book-workspace-mode">
-            <span className="status-dot" />
-            {t({ de: "Dein Schreibstudio", en: "Your writing studio" })}
+            {totalWords.toLocaleString(intlLocale)} {t({ de: "Wörter", en: "words" })}
           </span>
         </div>
         <div className="book-workspace-panel">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 
 import "../index.css";
 import Header from "@/components/header";
@@ -8,23 +8,29 @@ import WorkspaceShell from "@/components/workspace-shell";
 import Providers from "@/components/providers";
 import { getRequestLocale } from "@/lib/locale";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-import { Crimson_Pro } from "next/font/google";
-
-const crimsonPro = Crimson_Pro({
-  variable: "--font-crimson-pro",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const sans = localFont({
+  src: "../assets/fonts/dm-sans-latin-wght-normal.woff2",
+  weight: "100 900",
+  variable: "--font-studio",
   display: "swap",
+});
+
+const serif = localFont({
+  src: [
+    {
+      path: "../assets/fonts/source-serif-4-latin-wght-normal.woff2",
+      weight: "200 900",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/source-serif-4-latin-wght-italic.woff2",
+      weight: "200 900",
+      style: "italic",
+    },
+  ],
+  variable: "--font-literary",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 export const metadata: Metadata = {
@@ -44,11 +50,12 @@ export default async function RootLayout({
   const locale = await getRequestLocale();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${crimsonPro.variable} antialiased`}
-        suppressHydrationWarning
-      >
+    <html
+      lang={locale}
+      className={`${sans.variable} ${serif.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="antialiased" suppressHydrationWarning>
         <Providers initialLocale={locale}>
           <div className="studio-app">
             <Header />

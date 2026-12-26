@@ -1,22 +1,26 @@
 # Forge Studio
 
-### Deine Idee. Dein Schreibflow. Dein nächstes Buch.
+### Von der ersten Idee zum fertigen Manuskript
 
-Ein kreatives Schreibstudio, das die erste Idee, Figuren, Weltenbau und Manuskript an einem Ort zusammenbringt. Mit einem klaren Arbeitsbereich, ablenkungsfreiem Editor und KI, wenn du sie brauchst.
+Forge Studio bündelt Manuskript, Figuren, Handlung und Weltenbau. Die Bibliothek bringt dich direkt zum letzten Kapitel. Für neue Projekte kannst du mit einem Genre starten, ein Manuskript importieren oder den optionalen KI-Assistenten nutzen.
 
 ![Forge Studio Bibliothek](docs/screenshots/library-desktop.webp)
 
 | Schreiben | Planen | Dranbleiben |
 | --- | --- | --- |
 | Rich-Text-Editor, Fokusmodus, automatisches Speichern | Kapitel, Figurenbeziehungen, Handlung und Weltenbau | Tagesziele, Manuskriptziel und schneller Wiedereinstieg |
-| Lokale Entwürfe mit Wiederherstellung nach Speicherfehlern | Story-Wizard und KI-Assistenz mit deinem Anbieter | Bibliothek mit Suche, Genre-Filtern und gespeicherter Ansicht |
+| Lokale Entwürfe mit Wiederherstellung nach Speicherfehlern | Story-Wizard und KI-Assistenz mit deinem Anbieter | Favoriten, Genre-Filter, Karten- und Listenansicht |
 
 <details>
 <summary>Ein Blick ins Schreibstudio</summary>
 
+![Bibliothek im Dunkelmodus](docs/screenshots/library-dark-desktop.webp)
+
 ![Bucharbeitsbereich](docs/screenshots/overview-desktop.webp)
 
 ![Neues Buchprojekt](docs/screenshots/creation-desktop.webp)
+
+![Editor mit anpassbarer Schreibansicht](docs/screenshots/editor-desktop.webp)
 
 ![Ruhiger Fokusmodus](docs/screenshots/focus-desktop.webp)
 
@@ -24,9 +28,11 @@ Ein kreatives Schreibstudio, das die erste Idee, Figuren, Weltenbau und Manuskri
 
 </details>
 
-> Schreibziele, zuletzt geöffnete Kapitel, Wiederherstellungsentwürfe und Textstände werden im Browser auf dem jeweiligen Gerät gespeichert. Das Manuskript wird weiterhin in der Datenbank gespeichert. Lokale Entwürfe ersetzen kein regelmäßiges Backup.
+**Schreibansicht:** Im Kapitel oder direkt im Fokusmodus kannst du über das T-Symbol Schriftart, Größe und Satzbreite wählen. Diese Einstellungen betreffen nur die Ansicht, nicht die exportierte Datei. Die Schriften DM Sans und Source Serif 4 werden lokal mitgeliefert (Lizenzen in `apps/web/src/assets/fonts/`).
 
-**Shortcuts:** `Strg/⌘ + S` speichert das Kapitel, `Strg/⌘ + K` öffnet im Buch die Suche und im Editor die Kapitelwahl, `Strg/⌘ + Shift + F` schaltet den Fokusmodus um, `Esc` beendet den Fokusmodus und schließt Dialoge.
+> Favoriten, Schreibansicht, Schreibziele, zuletzt geöffnete Kapitel, Wiederherstellungsentwürfe und Textstände werden im Browser auf dem jeweiligen Gerät gespeichert. Das Manuskript wird weiterhin in der Datenbank gespeichert. Lokale Entwürfe ersetzen kein regelmäßiges Backup.
+
+**Shortcuts:** `Strg/⌘ + S` speichert das Kapitel, `Strg/⌘ + K` öffnet in der Bibliothek und im Buch die Suche und im Editor die Kapitelwahl, `Strg/⌘ + Shift + F` schaltet den Fokusmodus um, `Esc` beendet den Fokusmodus und schließt Dialoge.
 
 Im Kapitelmenü findest du **Textstände** und den **Textexport** des aktuellen Kapitels. Vor dem Speichern wird der vorherige Textstand lokal gesichert, höchstens alle fünf Minuten. Bis zu zehn Stände je Kapitel (zusätzlich durch ein Speicherlimit begrenzt) lassen sich mit Titel, Zusammenfassung, Notizen und Status wiederherstellen. Vorher wird der aktuelle Entwurf gesichert. Manuelle Stände kannst du jederzeit anlegen. Der Verlauf ist gerätegebunden und geht beim Löschen der Browserdaten verloren.
 

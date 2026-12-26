@@ -12,23 +12,12 @@ import {
     Plus,
     GripVertical,
     ArrowRight,
-    MoreVertical,
     Pencil,
-    Trash2,
     Clock,
     AlignLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import { useI18n } from "@/components/locale-provider";
 
 type Chapter = {
@@ -55,7 +44,6 @@ export default function ChapterTab({
     isCreating,
 }: ChapterTabProps) {
     const { t, intlLocale } = useI18n();
-    const router = useRouter();
 
     const getStatusColor = (status: string) => {
         switch (status) {
@@ -101,7 +89,7 @@ export default function ChapterTab({
                 <Button
                     onClick={onCreate}
                     disabled={isCreating}
-                    className="h-10 px-6 shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all duration-300"
+                    className="h-10 px-5"
                 >
                     {isCreating ? (
                         <div className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
@@ -113,9 +101,9 @@ export default function ChapterTab({
             </div>
 
             {/* Chapters List */}
-            <div className="bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md rounded-2xl border border-white/20 dark:border-white/5 shadow-xl overflow-hidden">
+            <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
                 {/* Table Header */}
-                <div className="grid grid-cols-12 gap-4 p-4 border-b border-border/40 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="chapter-row border-b border-border/40 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <div className="col-span-1 text-center">#</div>
                     <div className="col-span-6 md:col-span-5">
                         {t({ de: "Titel", en: "Title" })}
@@ -171,7 +159,7 @@ export default function ChapterTab({
                                                     ref={provided.innerRef}
                                                     {...provided.draggableProps}
                                                     className={cn(
-                                                        "grid grid-cols-12 gap-4 p-4 items-center group transition-all duration-200",
+                                                        "chapter-row items-center group transition-all duration-200",
                                                         snapshot.isDragging
                                                             ? "bg-background shadow-lg scale-[1.02] border border-primary/20 rounded-lg z-50"
                                                             : "hover:bg-primary/5",
@@ -181,11 +169,11 @@ export default function ChapterTab({
                                                     <div className="col-span-1 flex items-center gap-3">
                                                         <div
                                                             {...provided.dragHandleProps}
-                                                            className="p-1.5 rounded-md text-muted-foreground/30 hover:text-foreground hover:bg-muted/50 cursor-grab active:cursor-grabbing transition-colors"
+                                                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-grab active:cursor-grabbing transition-colors"
                                                         >
                                                             <GripVertical className="h-4 w-4" />
                                                         </div>
-                                                        <span className="font-mono text-sm font-medium text-muted-foreground/50 w-6 text-center">
+                                                        <span className="font-mono text-sm font-medium text-muted-foreground w-6 text-center">
                                                             {(index + 1)
                                                                 .toString()
                                                                 .padStart(
@@ -250,40 +238,13 @@ export default function ChapterTab({
 
                                                     {/* Actions */}
                                                     <div className="col-span-1 flex justify-end">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger
-                                                                className={cn(
-                                                                    "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-muted hover:text-foreground h-8 w-8 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity",
-                                                                )}
-                                                            >
-                                                                <MoreVertical className="h-4 w-4" />
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent
-                                                                align="end"
-                                                                className="w-40"
-                                                            >
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        router.push(
-                                                                            `/books/${bookId}/chapter/${chapter.id}`,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Pencil className="mr-2 h-4 w-4" />{" "}
-                                                                    {t({
-                                                                        de: "Bearbeiten",
-                                                                        en: "Edit",
-                                                                    })}
-                                                                </DropdownMenuItem>
-                                                                <DropdownMenuItem className="text-destructive focus:text-destructive">
-                                                                    <Trash2 className="mr-2 h-4 w-4" />{" "}
-                                                                    {t({
-                                                                        de: "Löschen",
-                                                                        en: "Delete",
-                                                                    })}
-                                                                </DropdownMenuItem>
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
+                                                        <Link
+                                                            className="p-2 rounded-md text-muted-foreground hover:bg-secondary"
+                                                            aria-label={t({ de: "Kapitel bearbeiten", en: "Edit chapter" }) + ": " + chapter.title}
+                                                            href={`/books/${bookId}/chapter/${chapter.id}`}
+                                                        >
+                                                            <Pencil size={16} />
+                                                        </Link>
                                                     </div>
                                                 </div>
                                             )}

@@ -6,36 +6,20 @@ import type { Route } from "next";
 import { ArrowRight, PenLine } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
 
-type Chapter = {
-  id: string;
-  title: string;
-  status: string;
-  orderIndex: number;
-};
+import { chapterToResume, readVisit, type ChapterSummary } from "@/lib/library";
 export default function ContinueWriting({
   bookId,
   chapters,
 }: {
   bookId: string;
-  chapters: Chapter[];
+  chapters: ChapterSummary[];
 }) {
   const { t } = useI18n();
   const [lastId, setLastId] = useState<string | null>(null);
   useEffect(() => {
-    try {
-      const last = JSON.parse(
-        localStorage.getItem(`forge-last-chapter:${bookId}`) || "null",
-      );
-      setLastId(last?.id || null);
-    } catch {
-      /* Fall back to unfinished chapters. */
-    }
+    setLastId(readVisit(bookId)?.id ?? null);
   }, [bookId]);
-  const chapter =
-    chapters.find((item) => item.id === lastId) ||
-    chapters.find((item) => item.status === "in_progress") ||
-    chapters.find((item) => item.status !== "completed") ||
-    chapters[0];
+  const chapter = chapterToResume(chapters, lastId ?? undefined);
   if (!chapter) return null;
   return (
     <Link
@@ -51,7 +35,9 @@ export default function ContinueWriting({
             { de: "Kapitel {{number}}", en: "Chapter {{number}}" },
             { number: chapter.orderIndex + 1 },
           )}{" "}
-          · {chapter.title}
+          {chapter.title &&
+            !/^(?:Kapitel|Chapter) \d+$/i.test(chapter.title.trim()) &&
+            `· ${chapter.title}`}
         </strong>
       </div>
       <span className="continue-writing-action">

@@ -8,6 +8,11 @@ export async function GET() {
     const books = await prisma.book.findMany({
       orderBy: { updatedAt: "desc" },
       include: {
+        // Keep chapter text, notes and provider data out of the library.
+        chapters: {
+          select: { id: true, title: true, orderIndex: true, status: true, wordCount: true },
+          orderBy: { orderIndex: "asc" },
+        },
         _count: {
           select: {
             chapters: true,

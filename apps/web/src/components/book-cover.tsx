@@ -1,5 +1,5 @@
-import { Feather } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { coverEdition } from "@/lib/library";
 
 type Props = {
   title: string;
@@ -8,6 +8,7 @@ type Props = {
   className?: string;
   decorative?: boolean;
 };
+
 export function BookCover({
   title,
   genre,
@@ -15,33 +16,26 @@ export function BookCover({
   className,
   decorative,
 }: Props) {
-  const tone =
-    Array.from(title).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 5;
   return (
     <div
-      className={cn("studio-book-cover", `cover-tone-${tone}`, className)}
+      className={cn("studio-book-cover", className)}
       aria-hidden={decorative || undefined}
+      data-edition={coverUrl ? undefined : coverEdition(title, genre)}
     >
       {coverUrl ? (
         <img
           src={coverUrl}
           alt={decorative ? "" : title}
           className="cover-image"
+          loading="lazy"
         />
       ) : (
-        <>
-          <div className="cover-orbit cover-orbit-one" />
-          <div className="cover-orbit cover-orbit-two" />
-          <div className="cover-orbit cover-orbit-three" />
-          <span className="cover-edition">FORGE ORIGINAL</span>
-          <div className="cover-lettering">
-            <span>{genre || "MANUSCRIPT"}</span>
-            <strong>{title}</strong>
-          </div>
-          <Feather className="cover-feather" size={20} />
-        </>
+        <div className="cover-lettering">
+          <span>{genre || "Forge Studio"}</span>
+          <strong>{title}</strong>
+          <i aria-hidden="true">✦</i>
+        </div>
       )}
-      <div className="cover-spine" />
     </div>
   );
 }

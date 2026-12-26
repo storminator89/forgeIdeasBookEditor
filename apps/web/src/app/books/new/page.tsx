@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowLeft,
     Loader2,
@@ -19,6 +19,8 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { toast } from "sonner";
+import { genres } from "@/lib/library";
+import { BookCover } from "@/components/book-cover";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +39,11 @@ type CreationMode = "select" | "manual" | "wizard" | "import";
 export default function NewBookPage() {
     const { t } = useI18n();
     const router = useRouter();
-    const [mode, setMode] = useState<CreationMode>("select");
+    const params = useSearchParams();
+    const template = genres.find((_, index) => String(index) === params.get("template"));
+    const [mode, setMode] = useState<CreationMode>(
+        template ? "manual" : params.get("mode") === "import" ? "import" : "select",
+    );
     const [isLoading, setIsLoading] = useState(false);
     const [hasApiKey, setHasApiKey] = useState(false);
     const [aiModel, setAiModel] = useState<string>("");
@@ -45,7 +51,7 @@ export default function NewBookPage() {
     const [formData, setFormData] = useState({
         title: "",
         description: "",
-        genre: "",
+        genre: template ? t(template) : "",
         targetAudience: "",
         writingStyle: "",
     });
@@ -199,20 +205,46 @@ export default function NewBookPage() {
                 </Link>
                 <div className="creation-intro">
                     <h1>{t({ de: "Neues Buch", en: "New book" })}</h1>
+                    <p>{t({ de: "Wie möchtest du anfangen?", en: "How would you like to start?" })}</p>
 
                 </div>
                 <div className="creation-options">
-                    <section className="creation-option creation-ai">
+                    <button
+                        type="button"
+                        className="creation-option creation-manual" data-edition="0"
+                        onClick={() => setMode("manual")}
+                    >
+                        <span className="creation-option-icon">
+                            <PenTool size={28} />
+                        </span>
+                        <h2>
+                            {t({
+                                de: "Leeres Buch",
+                                en: "Blank book",
+                            })}
+                        </h2>
+
+                        <span className="creation-description">
+                            {t({ de: "Vergib einen Titel und beginne mit deinem ersten Kapitel.", en: "Choose a title and start writing your first chapter." })}
+                        </span>
+                        <span className="creation-option-footer">
+                            <span className="creation-option-action">
+                                {t({ de: "Buch anlegen", en: "Create book" })}<ArrowUpRight size={17} />
+                            </span>
+                        </span>
+                    </button>
+                    <section className="creation-option creation-ai" data-edition="2">
                         <span className="creation-option-icon">
                             <Sparkles size={28} />
                         </span>
                         <h2>
                             {t({
-                                de: "KI Story-Wizard",
+                                de: "KI-Story-Wizard",
                                 en: "AI story wizard",
                             })}
                         </h2>
 
+                        <p>{t({ de: "Entwickle Figuren, Welt und Handlung aus deiner Idee.", en: "Build characters, a world and a plot from your idea." })}</p>
                         <div className="creation-option-footer">
                             {loadingSettings ? (
                                 <span className="flex items-center gap-2 text-xs">
@@ -260,26 +292,7 @@ export default function NewBookPage() {
                     </section>
                     <button
                         type="button"
-                        className="creation-option creation-manual"
-                        onClick={() => setMode("manual")}
-                    >
-                        <span className="creation-option-icon">
-                            <PenTool size={28} />
-                        </span>
-                        <h2>
-                            {t({
-                                de: "Leeres Buch",
-                                en: "Blank book",
-                            })}
-                        </h2>
-
-                        <span className="creation-option-footer" aria-hidden="true">
-                            <ArrowUpRight size={18} />
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        className="creation-option creation-import"
+                        className="creation-option creation-import" data-edition="1"
                         onClick={() => setMode("import")}
                     >
                         <span className="creation-option-icon">
@@ -287,13 +300,18 @@ export default function NewBookPage() {
                         </span>
                         <h2>
                             {t({
-                                de: "Manuskript importieren",
-                                en: "Import manuscript",
+                                de: "Manuskript",
+                                en: "Manuscript",
                             })}
                         </h2>
 
-                        <span className="creation-option-footer" aria-hidden="true">
-                            <ArrowUpRight size={18} />
+                        <span className="creation-description">
+                            {t({ de: "Übernimm ein bestehendes Manuskript aus DOCX, TXT oder Markdown.", en: "Bring an existing manuscript from DOCX, TXT or Markdown." })}
+                        </span>
+                        <span className="creation-option-footer">
+                            <span className="creation-option-action">
+                                {t({ de: "Importieren", en: "Import" })}<ArrowUpRight size={17} />
+                            </span>
                         </span>
                     </button>
                 </div>
@@ -537,7 +555,7 @@ export default function NewBookPage() {
 
     // Manual creation mode
     return (
-        <div className="creation-form-page container mx-auto py-10 px-5 max-w-2xl">
+        <div className="creation-form-page creation-manual-form">
             <button
                 onClick={() => setMode("select")}
                 className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 transition-colors"
@@ -546,6 +564,10 @@ export default function NewBookPage() {
                 {t({ de: "Zurück zur Auswahl", en: "Back to selection" })}
             </button>
 
+            <div className="creation-preview">
+                <BookCover title={formData.title.trim() || t({ de: "Dein Titel", en: "Your title" })} genre={formData.genre} decorative />
+                <p>{t({ de: "Du kannst das Cover später im Buch ändern.", en: "You can change the cover later in the book." })}</p>
+            </div>
             <Card>
                 <CardHeader>
                     <CardTitle className="text-2xl">

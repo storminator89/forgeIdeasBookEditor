@@ -26,12 +26,8 @@ import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
 
 import ConsistencyCheckPanel from "@/components/editor/ConsistencyCheckPanel";
@@ -317,29 +313,25 @@ export default function OverviewTab({
             label: t({ de: "Kapitel", en: "Chapters" }),
             value: book.chapters.length,
             icon: FileText,
-            color: "text-blue-500",
-            bg: "bg-blue-500/10",
+            tab: "chapters",
         },
         {
             label: t({ de: "Charaktere", en: "Characters" }),
             value: book.characters.length,
             icon: Users,
-            color: "text-emerald-500",
-            bg: "bg-emerald-500/10",
+            tab: "characters",
         },
         {
             label: t({ de: "Handlungspunkte", en: "Plot points" }),
             value: book.plotPoints.length,
             icon: Map,
-            color: "text-purple-500",
-            bg: "bg-purple-500/10",
+            tab: "plot",
         },
         {
             label: t({ de: "Wörter", en: "Words" }),
             value: new Intl.NumberFormat(intlLocale).format(totalWords),
             icon: Pencil,
-            color: "text-amber-500",
-            bg: "bg-amber-500/10",
+            tab: "preview",
         },
     ];
 
@@ -357,17 +349,9 @@ export default function OverviewTab({
                   { count: pendingChapters },
               );
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            <ContinueWriting bookId={book.id} chapters={book.chapters} />
-            <WritingGoals bookId={book.id} currentWords={totalWords} />
-            {/* Header Hero Section */}
-            <div className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/60 dark:bg-card/35 backdrop-blur-md shadow-xl ">
-                {/* Candlelight Pulsing Ambience */}
-                <div className="absolute inset-0 pointer-events-none opacity-20 bg-gradient-to-tr from-primary/10 via-transparent to-primary/5" />
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary/35 via-primary/80 to-primary/35 rounded-l-full" />
-
-                <div className="relative p-6 md:p-8 flex flex-col md:flex-row gap-8 items-center md:items-start">
-                    {/* Cover Preview (Tactile 3D notebook) */}
+        <div className="space-y-5">
+            <section className="project-profile">
+                <div className="project-intro">
                     <motion.div
                         whileHover={{
                             y: -6,
@@ -380,12 +364,8 @@ export default function OverviewTab({
                             stiffness: 140,
                             damping: 14,
                         }}
-                        className="flex-shrink-0 group relative w-36 md:w-40 aspect-[2/3] bg-background rounded-lg shadow-xl overflow-hidden border border-border/30 cursor-pointer [transform-style:preserve-3d] [perspective:1000px]"
+                        className="project-cover group relative"
                     >
-                        {/* Book Binding Edge Spine Accent */}
-                        <div className="absolute left-0 top-0 bottom-0 w-2 bg-black/25 dark:bg-black/35 border-r border-white/5 z-10" />
-                        <div className="absolute left-2 top-0 bottom-0 w-[1px] bg-white/10 z-10" />
-
                         <BookCover
                             title={book.title}
                             genre={book.genre}
@@ -433,9 +413,9 @@ export default function OverviewTab({
                     </motion.div>
 
                     {/* Meta Data */}
-                    <div className="flex-1 space-y-4 text-center md:text-left">
-                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                            <div className="flex-1 space-y-2">
+                    <div className="project-details flex-1 min-w-0 space-y-4">
+                        <div className="flex flex-col items-start gap-4">
+                            <div className="w-full space-y-2">
                                 {isEditingBook ? (
                                     <div className="space-y-3 max-w-xl animate-in fade-in slide-in-from-top-2">
                                         <Input
@@ -511,14 +491,14 @@ export default function OverviewTab({
                                     </div>
                                 ) : (
                                     <div className="group">
-                                        <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
+                                        <div className="flex items-center gap-2 mb-1">
                                             <h1 className="text-2xl md:text-3xl font-sans font-black tracking-tight text-foreground">
                                                 {book.title}
                                             </h1>
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-8 w-8 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity rounded-full hover:bg-secondary/45"
+                                                className="h-8 w-8 shrink-0 rounded-full hover:bg-secondary/45"
                                                 aria-label={t({
                                                     de: "Buchdetails bearbeiten",
                                                     en: "Edit book details",
@@ -531,13 +511,13 @@ export default function OverviewTab({
                                             </Button>
                                         </div>
                                         {book.author && (
-                                            <div className="text-sm text-primary font-sans font-medium tracking-wide mb-3 uppercase">
+                                            <div className="text-sm text-primary font-medium mb-3">
                                                 {t({ de: "von", en: "by" })}{" "}
                                                 {book.author}
                                             </div>
                                         )}
                                         {book.description && (
-                                            <p className="text-xs font-sans text-muted-foreground max-w-2xl leading-relaxed italic border-l-2 border-border/30 pl-4 py-1 text-left">
+                                            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed line-clamp-3">
                                                 {book.description}
                                             </p>
                                         )}
@@ -545,17 +525,20 @@ export default function OverviewTab({
                                 )}
                             </div>
 
-                            {!isEditingBook && (
+                            {!isEditingBook && book.chapters.length > 0 && (
+                                <ContinueWriting bookId={book.id} chapters={book.chapters} />
+                            )}
+                            {!isEditingBook && book.chapters.length === 0 && (
                                 <Button
                                     size="lg"
                                     onClick={handleCreateChapter}
                                     disabled={isCreatingChapter}
-                                    className="shadow-lg shadow-primary/10 rounded-xl h-11 px-5 text-xs font-sans font-bold uppercase tracking-wider cursor-pointer"
+                                    className="h-11 px-5"
                                 >
                                     {isCreatingChapter ? (
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                     ) : (
-                                        <Plus className="mr-2 h-4 w-4 text-white" />
+                                        <Plus className="mr-2 h-4 w-4" />
                                     )}
                                     {t({
                                         de: "Neues Kapitel",
@@ -616,42 +599,19 @@ export default function OverviewTab({
                         )}
                     </div>
                 </div>
-            </div>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5">
-                {stats.map((stat) => (
-                    <Card
-                        key={stat.label}
-                        className="relative bg-card/45 dark:bg-card/25 backdrop-blur-md border border-border/40 hover:border-primary/40 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden group "
-                    >
-                        {/* Ambient Pulsing hover element */}
-                        <div className="absolute -right-8 -top-8 w-24 h-24 bg-primary/5 rounded-full blur-xl group-hover:bg-primary/10 transition-colors duration-500" />
-                        <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-transparent group-hover:bg-primary/50 transition-colors duration-300" />
+                <div className="project-stats">
+                    {stats.map((stat) => (
+                        <button key={stat.tab} onClick={() => setActiveTab(stat.tab)}>
+                            <stat.icon size={17} />
+                            <strong>{stat.value}</strong>
+                            <span>{stat.label}</span>
+                        </button>
+                    ))}
+                </div>
+            </section>
 
-                        <CardHeader className="pb-2.5 flex flex-row items-center justify-between space-y-0 relative z-10">
-                            <CardDescription className="text-[11px] font-sans font-black uppercase tracking-wider text-muted-foreground/80">
-                                {stat.label}
-                            </CardDescription>
-                            <div
-                                className={cn(
-                                    "p-2 rounded-xl backdrop-blur-md border border-border/20 shadow-sm transition-all duration-300 group-hover:scale-105",
-                                    stat.bg,
-                                )}
-                            >
-                                <stat.icon
-                                    className={cn("h-4 w-4", stat.color)}
-                                />
-                            </div>
-                        </CardHeader>
-                        <CardContent className="relative z-10">
-                            <div className="text-2xl font-sans font-black tracking-tight text-foreground">
-                                {stat.value}
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+            <WritingGoals bookId={book.id} currentWords={totalWords} />
 
             {/* AI Status & Batch Generation */}
             <Card className="relative overflow-hidden bg-card/45 dark:bg-card/25 backdrop-blur-md border border-border/40 shadow-lg ">

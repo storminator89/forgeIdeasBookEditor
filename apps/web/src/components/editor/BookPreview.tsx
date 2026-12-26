@@ -2232,7 +2232,7 @@ hr {
                 {/* Inject high-fidelity typography styles */}
                 <style jsx global>{`
                     .book-content {
-                        font-family: var(--font-crimson-pro), "Georgia", "Times New Roman", serif;
+                        font-family: var(--font-literary), "Georgia", "Times New Roman", serif;
                         font-size: 14.5px;
                         line-height: 1.85;
                         color: #2d3748;
@@ -2270,7 +2270,7 @@ hr {
                         margin-top: 0.05em;
                         font-weight: 700;
                         color: #b45309;
-                        font-family: var(--font-crimson-pro), serif;
+                        font-family: var(--font-literary), serif;
                     }
 
                     html.dark .book-content.has-drop-cap > p:first-of-type::first-letter {
@@ -2280,7 +2280,7 @@ hr {
                     .book-content h1,
                     .book-content h2,
                     .book-content h3 {
-                        font-family: var(--font-crimson-pro), serif;
+                        font-family: var(--font-literary), serif;
                         font-weight: 700;
                         margin-top: 1.2em;
                         margin-bottom: 0.4em;
