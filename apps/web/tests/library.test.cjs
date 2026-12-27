@@ -1,24 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-
-const source = fs.readFileSync(
-  path.join(__dirname, "../src/lib/library.ts"),
-  "utf8",
-);
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2022,
-  },
-});
-const library = {};
+const library = require("../src/lib/library.ts");
 const localStorage = {};
-vm.runInNewContext(outputText, { exports: library, localStorage });
-
+Object.defineProperty(globalThis, "localStorage", { value: localStorage, configurable: true });
 const books = [
   {
     id: "a",

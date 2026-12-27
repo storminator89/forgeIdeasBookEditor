@@ -1,8 +1,7 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { completeChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 
 type RouteContext = {
     params: Promise<{ bookId: string }>;
@@ -22,7 +21,6 @@ type CharacterData = {
 
 // Manual field extraction as last resort fallback
 function extractFieldsManually(text: string): Record<string, unknown> | null {
-    console.log("Attempting manual field extraction...");
     const fields = ['name', 'role', 'description', 'personality', 'backstory', 'appearance', 'motivation', 'arc', 'notes'];
     const result: Record<string, string> = {};
 
@@ -37,7 +35,6 @@ function extractFieldsManually(text: string): Record<string, unknown> | null {
 
     // Need at least name to be valid
     if (result.name) {
-        console.log("Manual extraction found fields:", Object.keys(result));
         // Validate role
         if (result.role) {
             const validRoles = ['protagonist', 'antagonist', 'supporting', 'minor'];
@@ -55,9 +52,6 @@ function extractFieldsManually(text: string): Record<string, unknown> | null {
 
 // Robust JSON extraction that handles nested objects and common AI response issues
 function extractJSON(text: string): Record<string, unknown> | null {
-    console.log("=== extractJSON called ===");
-    console.log("Response length:", text.length);
-    console.log("Full response:", text);
 
     // First, strip markdown code blocks if present
     let cleanedText = text;
@@ -151,7 +145,6 @@ function extractJSON(text: string): Record<string, unknown> | null {
 
         try {
             const parsed = JSON.parse(truncatedJson) as Record<string, unknown>;
-            console.log("Successfully repaired truncated JSON");
             // Validate and fix role if needed
             if (parsed.role && typeof parsed.role === 'string') {
                 const validRoles = ['protagonist', 'antagonist', 'supporting', 'minor'];
@@ -240,7 +233,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         // Cast settings with apiKey as non-null (we checked above)
         const aiSettings = {
             apiEndpoint: settings.apiEndpoint,
-            apiKey: decryptIfNeeded(settings.apiKey) ?? "",
+            apiKey: settings.apiKey,
             model: settings.model,
         };
 
@@ -357,14 +350,13 @@ Antworte NUR mit einem JSON-Objekt:
 
 Verbessere den Charakter entsprechend dieser Anweisung. Behalte nicht relevante Felder bei, passe aber alles an, was zur Anweisung passt.`;
 
-    const response = await callAI(settings, systemPrompt, userPrompt);
-    console.log("AI enhance response:", response.substring(0, 500));
+    const response = await completeChat(settings, systemPrompt, userPrompt, 4096);
 
     const parsed = extractJSON(response);
     if (parsed) {
         return { character: parsed as unknown as CharacterData };
     }
-    throw new Error(`Kein gültiges JSON in Antwort gefunden. Antwort: ${response.substring(0, 300)}`);
+    throw new Error("Kein gültiges JSON in Antwort gefunden.");
 }
 
 async function generateCharacter(
@@ -410,50 +402,11 @@ Antworte NUR mit einem JSON-Objekt:
 
 Erstelle einen neuen Charakter basierend auf dieser Anweisung.`;
 
-    const response = await callAI(settings, systemPrompt, userPrompt);
-    console.log("AI generate response:", response.substring(0, 500));
+    const response = await completeChat(settings, systemPrompt, userPrompt, 4096);
 
     const parsed = extractJSON(response);
     if (parsed) {
         return { character: parsed as unknown as CharacterData };
     }
-    throw new Error(`Kein gültiges JSON in Antwort gefunden. Antwort: ${response.substring(0, 300)}`);
-}
-
-async function callAI(
-    settings: { apiEndpoint: string; apiKey: string; model: string },
-    systemPrompt: string,
-    userPrompt: string
-): Promise<string> {
-    const response = await fetch(providerChatUrl(settings.apiEndpoint), {
-        redirect: "error",
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${decryptIfNeeded(settings.apiKey)}`,
-        },
-        body: JSON.stringify({
-            model: settings.model,
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt },
-            ],
-            temperature: 0.8,
-            max_tokens: 4096,
-        }),
-    });
-
-    if (!response.ok) {
-
-        console.error("AI API error:", response.status);
-        throw new Error(`KI-API Fehler (${response.status})`);
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) {
-        console.error("No content in AI response:", JSON.stringify(data).substring(0, 500));
-        throw new Error("Leere Antwort von der KI-API");
-    }
-    return content;
+    throw new Error("Kein gültiges JSON in Antwort gefunden.");
 }

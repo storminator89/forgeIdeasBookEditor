@@ -1,69 +1,26 @@
-import { app, BrowserWindow, Menu, ipcMain, dialog, shell } from "electron";
+import { app, BrowserWindow, Menu, ipcMain, dialog } from "electron";
 import path from "node:path";
 import { ensureUserDataDirs, getPaths } from "./ipc/paths.js";
 import { ensureEnvFile, getEnvStatus } from "./ipc/env.js";
-import {
-  getAppInfo,
-  openLogsDir,
-  openUserDataDir,
-} from "./ipc/shell.js";
-import { runMigrationsIfNeeded, migrateImageUrls } from "./migrations.js";
+import { getAppInfo, openLogsDir, openExternalUrl, openUserDataDir } from "./ipc/shell.js";
+import { initializeDatabase, migrateImageUrls } from "./migrations.js";
 import { startNextServer, stopNextServer } from "./next-server.js";
 
 let mainWindow: BrowserWindow | null = null;
-let isShuttingDown = false;
+let serverUrl: string | undefined;
 
 async function bootstrap(): Promise<void> {
   await ensureUserDataDirs();
-
-  const envResult = await ensureEnvFile();
-
-  for (const [k, v] of Object.entries(envResult.envVars)) {
-    if (v !== undefined) process.env[k] = v;
-  }
-
-  if (envResult.encryptionKeyGenerated) {
-    console.log(
-      `[desktop] Neuer ENCRYPTION_KEY wurde generiert und gespeichert unter ${envResult.envFile}`,
-    );
-  }
-
-  try {
-    await runMigrationsIfNeeded();
-  } catch (err) {
-    dialog.showErrorBox(
-      "Datenbank-Initialisierung fehlgeschlagen",
-      `Prisma konnte die SQLite-Datenbank nicht initialisieren:\n\n${String(err)}`,
-    );
-    app.exit(1);
-    return;
-  }
-
-  let serverUrl: string;
-  const devUrl = process.env["NEXT_DEV_URL"];
+  const env = await ensureEnvFile();
+  const devUrl = !app.isPackaged && process.env.NEXT_DEV_URL;
   if (devUrl) {
+    if (devUrl !== "http://127.0.0.1:3001") throw new Error("Invalid development URL");
     serverUrl = devUrl;
   } else {
-    try {
-      const server = await startNextServer(envResult.envVars);
-      serverUrl = server.url;
-    } catch (err) {
-      dialog.showErrorBox(
-        "Server-Start fehlgeschlagen",
-        `Der Next.js-Server konnte nicht gestartet werden:\n\n${String(err)}\n\n` +
-          `Pruefe die Logs unter ${getPaths().logsDir}.`,
-      );
-      app.exit(1);
-      return;
-    }
+    await initializeDatabase();
+    serverUrl = (await startNextServer(env)).url;
+    await migrateImageUrls(serverUrl);
   }
-
-  if (!devUrl) {
-    void migrateImageUrls(serverUrl).catch((err) => {
-      console.warn("[desktop] migrateImageUrls failed:", err);
-    });
-  }
-
   mainWindow = createMainWindow(serverUrl);
 }
 
@@ -76,11 +33,10 @@ function createMainWindow(serverUrl: string): BrowserWindow {
     show: false,
     backgroundColor: "#0b0b0f",
     title: "Forge Ideas Book Editor",
-    icon: resolveIcon(),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       preload: path.join(__dirname, "preload.js"),
     },
   });
@@ -90,10 +46,16 @@ function createMainWindow(serverUrl: string): BrowserWindow {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    void openExternalUrl(url);
     return { action: "deny" };
   });
 
+  win.webContents.on("will-navigate", (event, url) => {
+    if (new URL(url).origin !== new URL(serverUrl).origin) {
+      event.preventDefault();
+      void openExternalUrl(url);
+    }
+  });
   void win.loadURL(serverUrl);
 
   win.on("closed", () => {
@@ -101,18 +63,6 @@ function createMainWindow(serverUrl: string): BrowserWindow {
   });
 
   return win;
-}
-
-function resolveIcon(): string | undefined {
-  if (!app.isPackaged) return undefined;
-  const name =
-    process.platform === "win32"
-      ? "icon.ico"
-      : process.platform === "darwin"
-        ? "icon.icns"
-        : "icon.png";
-  const candidate = path.join(getPaths().webRoot, "resources", name);
-  return candidate;
 }
 
 function buildAppMenu(): void {
@@ -203,7 +153,7 @@ function registerIpc(): void {
   ipcMain.handle("app:openLogsDir", () => openLogsDir());
   ipcMain.handle("app:openExternal", (_e, url: string) => {
     if (typeof url !== "string") return;
-    return shell.openExternal(url);
+    return openExternalUrl(url);
   });
 }
 
@@ -221,27 +171,21 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     registerIpc();
     buildAppMenu();
-    void bootstrap();
-
+    void bootstrap().catch((error) => {
+      dialog.showErrorBox("Start fehlgeschlagen", `${String(error)}\nLogs: ${getPaths().logsDir}`);
+      app.quit();
+    });
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        void bootstrap();
-      }
+      if (!mainWindow && serverUrl) mainWindow = createMainWindow(serverUrl);
     });
   });
 
   app.on("window-all-closed", () => {
-    isShuttingDown = true;
-    void stopNextServer();
-    if (process.platform !== "darwin") {
-      app.quit();
-    }
+    if (process.platform !== "darwin") app.quit();
   });
 
-  app.on("before-quit", () => {
-    isShuttingDown = true;
-    void stopNextServer();
+  app.once("before-quit", (event) => {
+    event.preventDefault();
+    void stopNextServer().finally(() => app.quit());
   });
 }
-
-void isShuttingDown;

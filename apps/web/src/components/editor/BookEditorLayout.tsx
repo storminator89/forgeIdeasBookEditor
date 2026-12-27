@@ -860,12 +860,6 @@ export default function BookEditorLayout({ book: initialBook }: Props) {
                     language={book.language}
                     coverUrl={book.coverUrl}
                     hideCoverText={book.hideCoverText}
-                    chapters={book.chapters.map((ch) => ({
-                      id: ch.id,
-                      title: ch.title,
-                      content: "",
-                      orderIndex: ch.orderIndex,
-                    }))}
                     onClose={() => setActiveTab("overview")}
                   />
                 </div>

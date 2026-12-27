@@ -1,8 +1,10 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { generationResponse } from "@/lib/server/generation";
+import { readBody, respond } from "@/lib/server/api";
+import { z } from "zod";
+import { requestChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 import { fetchBookContext, formatContextForPrompt } from "@/lib/ai/fetch-book-context";
 
 type RouteContext = {
@@ -86,28 +88,16 @@ WICHTIG:
 - Antworte NUR mit dem verbesserten Text, ohne Erklärungen`,
 };
 
-// POST - Inline AI operations
+const inlineInput = z.object({
+    action: z.enum(["rewrite", "expand", "shorten", "continue", "improve_dialog"]),
+    text: z.string().optional(),
+    context: z.string().optional(),
+}).refine(({ action, text }) => action === "continue" || Boolean(text?.trim()));
+
 export async function POST(request: NextRequest, { params }: RouteContext) {
-    try {
+    return respond(async () => {
         const { bookId } = await params;
-        const body = await request.json();
-        const { action, text, context } = body;
-
-        // Validate action
-        if (!action || !ACTION_PROMPTS[action]) {
-            return new Response(
-                JSON.stringify({ error: "Ungültige Aktion. Erlaubt: rewrite, expand, shorten, continue, improve_dialog" }),
-                { status: 400, headers: { "Content-Type": "application/json" } }
-            );
-        }
-
-        // For continue action, text is optional; all others require text
-        if (action !== "continue" && !text) {
-            return new Response(
-                JSON.stringify({ error: "Text ist erforderlich für diese Aktion" }),
-                { status: 400, headers: { "Content-Type": "application/json" } }
-            );
-        }
+        const { action, text, context } = await readBody(request, inlineInput);
 
         // Get AI settings
         const aiSettings = await prisma.aISettings.findUnique({
@@ -149,117 +139,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             stream: true,
         };
 
-        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
+        const response = await requestChat(aiSettings, requestBody, request.signal);
 
-            redirect: "error",
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}`,
-            },
-            body: JSON.stringify(requestBody),
-        });
-
-        if (!response.ok) {
-
-            console.error("AI API error:", response.status);
-            return new Response(
-                JSON.stringify({ error: "KI-Generierung fehlgeschlagen" }),
-                { status: response.status, headers: { "Content-Type": "application/json" } }
-            );
-        }
-
-        // Process streaming response
-        if (!response.body) {
-            return new Response(
-                JSON.stringify({ error: "Kein Stream erhalten" }),
-                { status: 500, headers: { "Content-Type": "application/json" } }
-            );
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let fullText = "";
-
-        const stream = new ReadableStream({
-            async start(controller) {
-                const encoder = new TextEncoder();
-                let buffer = "";
-
-                try {
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
-
-                        buffer += decoder.decode(value, { stream: true });
-                        const lines = buffer.split("\n");
-                        buffer = lines.pop() || "";
-
-                        for (const line of lines) {
-                            const trimmedLine = line.trim();
-                            if (!trimmedLine || !trimmedLine.startsWith("data: ")) continue;
-
-                            const data = trimmedLine.slice(6);
-                            if (data === "[DONE]") {
-                                // Stream complete - clean up text
-                                let cleanText = fullText;
-                                // Remove thinking tags
-                                cleanText = cleanText.replace(/<thinking>[\s\S]*?<\/thinking>/gi, "").trim();
-                                // Remove markdown code fences
-                                cleanText = cleanText.replace(/^```(?:html)?\s*/i, "").replace(/```\s*$/, "").trim();
-                                controller.enqueue(
-                                    encoder.encode(`event: done\ndata: ${JSON.stringify({ text: cleanText })}\n\n`)
-                                );
-                                controller.close();
-                                return;
-                            }
-
-                            try {
-                                const parsed = JSON.parse(data);
-                                const choice = parsed.choices?.[0];
-                                // Only send actual content tokens to the client - skip reasoning/thinking tokens
-                                const token = choice?.delta?.content || "";
-                                if (token) {
-                                    fullText += token;
-                                    controller.enqueue(
-                                        encoder.encode(`event: token\ndata: ${JSON.stringify({ token })}\n\n`)
-                                    );
-                                }
-                            } catch {
-                                // Skip malformed JSON chunks
-                            }
-                        }
-                    }
-
-                    // If we exit the loop without [DONE], send what we have
-                    if (fullText) {
-                        controller.enqueue(
-                            encoder.encode(`event: done\ndata: ${JSON.stringify({ text: fullText })}\n\n`)
-                        );
-                    }
-                    controller.close();
-                } catch (error) {
-                    console.error("Stream processing error:", error);
-                    controller.enqueue(
-                        encoder.encode(`event: error\ndata: ${JSON.stringify({ error: "Stream-Verarbeitung fehlgeschlagen" })}\n\n`)
-                    );
-                    controller.close();
-                }
-            },
-        });
-
-        return new Response(stream, {
-            headers: {
-                "Content-Type": "text/event-stream",
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-            },
-        });
-    } catch (error) {
-        console.error("Inline AI error:", error);
-        return new Response(
-            JSON.stringify({ error: "Interner Serverfehler" }),
-            { status: 500, headers: { "Content-Type": "application/json" } }
-        );
-    }
+        return generationResponse(response, "inline", true);
+    });
 }

@@ -5,8 +5,17 @@
     "rootDir": "electron",
     "noEmit": false,
     "declaration": false,
-    "sourceMap": true
+    "sourceMap": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "verbatimModuleSyntax": false
   },
-  "include": ["electron/**/*.ts"],
-  "exclude": ["node_modules", "dist", "build"]
+  "include": [
+    "electron/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build"
+  ]
 }

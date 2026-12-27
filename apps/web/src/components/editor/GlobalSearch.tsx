@@ -64,7 +64,6 @@ export default function GlobalSearch({
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [mounted, setMounted] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
-    const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
     const matchFieldMap = useMemo(
         () =>
@@ -93,59 +92,42 @@ export default function GlobalSearch({
         setMounted(true);
     }, []);
 
-    // Perform search
-    const performSearch = useCallback(
-        async (searchQuery: string) => {
-            if (searchQuery.trim().length < 2) {
-                setResults([]);
-                setTotal(0);
-                return;
-            }
+    useEffect(() => {
+        setResults([]);
+        setTotal(0);
+        setSelectedIndex(0);
+        if (!isOpen || query.trim().length < 2) {
+            setIsSearching(false);
+            return;
+        }
 
-            setIsSearching(true);
+        const controller = new AbortController();
+        const { signal } = controller;
+        setIsSearching(true);
+        const timer = window.setTimeout(async () => {
             try {
                 const response = await fetch(`/api/books/${bookId}/search`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ query: searchQuery }),
+                    body: JSON.stringify({ query }),
+                    signal,
                 });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    setResults(data.results || []);
-                    setTotal(data.total || 0);
-                    setSelectedIndex(0);
-                }
+                if (!response.ok) throw new Error("Search failed");
+                const data = await response.json();
+                if (signal.aborted) return;
+                setResults(data.results);
+                setTotal(data.total);
             } catch (error) {
-                console.error("Search error:", error);
+                if (!signal.aborted) console.error("Search error:", error);
             } finally {
-                setIsSearching(false);
+                if (!signal.aborted) setIsSearching(false);
             }
-        },
-        [bookId],
-    );
-
-    // Debounced search
-    useEffect(() => {
-        if (debounceRef.current) {
-            clearTimeout(debounceRef.current);
-        }
-
-        if (query.trim().length >= 2) {
-            debounceRef.current = setTimeout(() => {
-                performSearch(query);
-            }, 200);
-        } else {
-            setResults([]);
-            setTotal(0);
-        }
-
+        }, 200);
         return () => {
-            if (debounceRef.current) {
-                clearTimeout(debounceRef.current);
-            }
+            window.clearTimeout(timer);
+            controller.abort();
         };
-    }, [query, performSearch]);
+    }, [bookId, query, isOpen]);
 
     // Focus input when opened
     useEffect(() => {
@@ -177,7 +159,7 @@ export default function GlobalSearch({
             setIsOpen(false);
         } else if (e.key === "ArrowDown") {
             e.preventDefault();
-            setSelectedIndex((prev) => Math.min(prev + 1, results.length - 1));
+            setSelectedIndex((prev) => Math.max(0, Math.min(prev + 1, results.length - 1)));
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setSelectedIndex((prev) => Math.max(prev - 1, 0));
@@ -191,13 +173,13 @@ export default function GlobalSearch({
         if (!text || !searchTerm) return text;
 
         const regex = new RegExp(
-            `(${searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
+            `(${searchTerm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
             "gi",
         );
         const parts = text.split(regex);
 
         return parts.map((part, i) =>
-            regex.test(part) ? (
+            i % 2 === 1 ? (
                 <mark
                     key={i}
                     className="bg-yellow-300 dark:bg-yellow-700 px-0.5 rounded font-medium"

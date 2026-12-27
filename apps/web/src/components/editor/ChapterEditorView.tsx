@@ -57,6 +57,7 @@ import { toast } from "sonner";
 import ChapterHistoryDialog from "@/components/editor/ChapterHistoryDialog";
 import EditorialDialog from "@/components/editor/EditorialDialog";
 import ChapterSwitcher from "@/components/editor/ChapterSwitcher";
+import { readGeneration } from "@/lib/ai/events";
 import { manuscriptText } from "@/lib/text-statistics";
 import type { ChapterDraft } from "@/lib/chapter-history";
 import ChapterToolPanel from "./ChapterToolPanel";
@@ -100,6 +101,7 @@ type ChapterPlotPoint = {
 };
 
 type Chapter = {
+  updatedAt: Date;
   id: string;
   bookId: string;
   orderIndex: number;
@@ -155,31 +157,6 @@ type Props = {
   chapters: SimpleChapter[];
 };
 
-function htmlToPlainText(html: string): string {
-  let text = html;
-
-  // Replace block closing tags and line breaks with newlines
-  text = text.replace(/<\/p>/g, "\n");
-  text = text.replace(/<br\s*\/?>/g, "\n");
-  text = text.replace(/<\/h[1-6]>/g, "\n");
-  text = text.replace(/<\/blockquote>/g, "\n");
-  text = text.replace(/<\/li>/g, "\n");
-
-  // Strip all remaining HTML tags
-  text = text.replace(/<[^>]*>/g, "");
-
-  // Decode common HTML entities
-  text = text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-
-  return text;
-}
-
 export default function ChapterEditorView({
   chapter,
   allCharacters,
@@ -196,16 +173,13 @@ export default function ChapterEditorView({
   const [notes, setNotes] = useState(chapter.notes || "");
   const [status, setStatus] = useState(chapter.status);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isStreaming, setIsStreaming] = useState(false);
   const [streamedText, setStreamedText] = useState("");
   const abortControllerRef = useRef<AbortController | null>(null);
   const editorRef = useRef<RichTextEditorRef>(null);
-  const streamStartPos = useRef<number | null>(null);
-  const lastInsertedLengthRef = useRef<number>(0);
-  const accumulatedTextRef = useRef<string>("");
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
-  const [generatedText, setGeneratedText] = useState("");
+  const [generated, setGenerated] = useState(false);
+  useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   // AI context selection states
   const [selectedCharacterIds, setSelectedCharacterIds] = useState<string[]>(
@@ -338,6 +312,7 @@ export default function ChapterEditorView({
     isSaving,
     isDirty,
     saveError,
+    conflict,
     lastSaved,
     localDraftAvailable,
     recovery,
@@ -355,11 +330,12 @@ export default function ChapterEditorView({
       status: chapter.status,
     },
     initialWordCount: chapter.wordCount,
+    initialVersion: chapter.updatedAt.toISOString(),
     onRestore: applyDraft,
   });
 
   const navigateTo = async (href: string): Promise<boolean> => {
-    if (isGenerating || isStreaming || recovery) {
+    if (isGenerating || recovery) {
       toast.error(
         t({
           de: "Beende zuerst die Generierung oder entscheide über den lokalen Entwurf.",
@@ -402,42 +378,18 @@ export default function ChapterEditorView({
   };
 
   const handleGenerateText = async () => {
-    // Allow generation without prompt if summary exists and useSummaryAsPrompt is true
-    if (!aiPrompt.trim() && !(useSummaryAsPrompt && summary.trim())) {
-      setGeneratedText(
-        t({
-          de: "Bitte gib einen Prompt ein oder aktiviere 'Zusammenfassung nutzen'.",
-          en: "Please enter a prompt or enable 'Use summary'.",
-        }),
-      );
+    if (
+      isGenerating ||
+      recovery ||
+      (!aiPrompt.trim() && !(useSummaryAsPrompt && summary.trim()))
+    )
       return;
-    }
+    const insert = editorRef.current?.beginInsertion();
+    if (!insert) return;
     setIsGenerating(true);
-    setIsStreaming(true);
-    setGeneratedText("");
+    setGenerated(false);
     setStreamedText("");
-
-    // Focus and prepare the editor
-    if (editorRef.current) {
-      if (!editorRef.current.isFocused()) {
-        editorRef.current.focus();
-      }
-
-      const selection = editorRef.current.getSelection();
-      // Simple text-only length check
-      const textLength = content.replace(/<[^>]*>/g, "").length;
-
-      // If the editor has text and the cursor is near the end, insert a spacer first
-      if (content.trim() && selection.from >= textLength) {
-        editorRef.current.insertContent("<p><br></p>");
-      }
-
-      const updatedSelection = editorRef.current.getSelection();
-      streamStartPos.current = updatedSelection.from;
-    }
-
-    lastInsertedLengthRef.current = 0;
-    accumulatedTextRef.current = "";
+    let partial = "";
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
@@ -464,161 +416,37 @@ export default function ChapterEditorView({
         signal: abortController.signal,
       });
 
-      if (!response.ok) {
-        const error = await response.json();
-        setGeneratedText(
-          `${t({ de: "Fehler", en: "Error" })}: ${
-            error.error ||
-            t({ de: "Generierung fehlgeschlagen", en: "Generation failed" })
-          }`,
-        );
-        setIsStreaming(false);
-        return;
-      }
-
-      // Process SSE stream
-      const reader = response.body?.getReader();
-      if (!reader) {
-        setGeneratedText(
-          t({ de: "Stream nicht verfügbar", en: "Stream not available" }),
-        );
-        setIsStreaming(false);
-        return;
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            const trimmedLine = line.trim();
-            if (!trimmedLine) continue;
-
-            if (trimmedLine.startsWith("event: done")) {
-              // Next line contains the final data
-              continue;
-            }
-
-            if (trimmedLine.startsWith("event: error")) {
-              continue;
-            }
-
-            if (trimmedLine.startsWith("data: ")) {
-              const dataStr = trimmedLine.slice(6);
-              try {
-                const data = JSON.parse(dataStr);
-
-                // Check if this is a done event (final HTML text)
-                if (data.text !== undefined) {
-                  // Replace streamed plain text range with finalized, polished rich HTML
-                  if (editorRef.current && streamStartPos.current !== null) {
-                    const endPos = editorRef.current.getSelection().to;
-                    editorRef.current.deleteRange({
-                      from: streamStartPos.current,
-                      to: endPos,
-                    });
-                    editorRef.current.insertContent(data.text);
-                  }
-
-                  setGeneratedText(data.text);
-                  setStreamedText("");
-                  setIsStreaming(false);
-                  continue;
-                }
-
-                // Check if this is an error event
-                if (data.error) {
-                  setGeneratedText(
-                    `${t({ de: "Fehler", en: "Error" })}: ${data.error}`,
-                  );
-                  setIsStreaming(false);
-                  continue;
-                }
-
-                // Token event - Stream plain text to the editor dynamically
-                if (data.token) {
-                  accumulatedTextRef.current += data.token;
-                  setStreamedText(accumulatedTextRef.current);
-
-                  const plainAccumulated = htmlToPlainText(
-                    accumulatedTextRef.current,
-                  );
-                  const newText = plainAccumulated.slice(
-                    lastInsertedLengthRef.current,
-                  );
-
-                  if (newText && editorRef.current) {
-                    editorRef.current.insertContent(newText);
-                    lastInsertedLengthRef.current = plainAccumulated.length;
-                  }
-                }
-              } catch {
-                // Skip malformed JSON
-              }
-            }
-          }
-        }
-      } catch (streamError) {
-        console.error("Stream reading error:", streamError);
-        if (accumulatedTextRef.current) {
-          setGeneratedText(accumulatedTextRef.current);
-        }
-      }
-    } catch (error: unknown) {
-      if (error instanceof Error && error.name === "AbortError") {
-        // User aborted - keeping whatever is already streamed
-        if (accumulatedTextRef.current) {
-          if (editorRef.current && streamStartPos.current !== null) {
-            const endPos = editorRef.current.getSelection().to;
-            editorRef.current.deleteRange({
-              from: streamStartPos.current,
-              to: endPos,
-            });
-
-            let cleanText = accumulatedTextRef.current;
-            cleanText = cleanText.replace(/<[^>]*$/, ""); // remove trailing open tag
-            if (!/<\/?[a-z][\s\S]*>/i.test(cleanText)) {
-              cleanText = cleanText
-                .split(/\n\n+/)
-                .map(
-                  (para: string) =>
-                    `<p>${para.trim().replace(/\n/g, "<br>")}</p>`,
-                )
-                .join("");
-            }
-            editorRef.current.insertContent(cleanText);
-          }
-          setGeneratedText(
-            t({
-              de: "Generierung abgebrochen. Text wurde beibehalten.",
-              en: "Generation stopped. Text was kept.",
-            }),
-          );
-        } else {
-          setGeneratedText(
-            t({ de: "Generierung abgebrochen", en: "Generation aborted" }),
-          );
-        }
-      } else {
-        console.error("Error generating text:", error);
-        setGeneratedText(
+      const html = await readGeneration(response, (token) => {
+        partial += token;
+        setStreamedText(partial);
+      });
+      if (!insert(html)) {
+        toast.error(
           t({
-            de: "Fehler bei der Generierung",
-            en: "Error during generation",
+            de: "Das Kapitel wurde während der Generierung geändert. Die Antwort steht in der Vorschau.",
+            en: "The chapter changed during generation. The answer is available in the preview.",
+          }),
+        );
+        setStreamedText(manuscriptText(html));
+        return;
+      }
+      setStreamedText("");
+      setGenerated(true);
+    } catch {
+      if (abortController.signal.aborted) {
+        toast.info(
+          t({ de: "Generierung gestoppt.", en: "Generation stopped." }),
+        );
+      } else {
+        toast.error(
+          t({
+            de: "KI-Generierung fehlgeschlagen.",
+            en: "AI generation failed.",
           }),
         );
       }
     } finally {
       setIsGenerating(false);
-      setIsStreaming(false);
       abortControllerRef.current = null;
     }
   };
@@ -907,6 +735,19 @@ export default function ChapterEditorView({
           </div>
         </header>
 
+        {conflict && (
+          <div className="draft-recovery" role="alert">
+            <p>
+              {t({
+                de: "Das Kapitel wurde inzwischen geändert. Sichere deinen Text und lade die Seite neu, um beide Fassungen zu vergleichen.",
+                en: "This chapter changed elsewhere. Save a copy of your text and reload to compare both versions.",
+              })}
+            </p>
+            <Button size="sm" onClick={downloadChapter}>
+              {t({ de: "Text herunterladen", en: "Download text" })}
+            </Button>
+          </div>
+        )}
         {recovery && (
           <div className="draft-recovery" role="alert">
             <div>
@@ -1194,7 +1035,7 @@ export default function ChapterEditorView({
           session={review.session}
           initialSource={review.sourceId}
           payload={{ title, content, summary, notes, status }}
-          disabled={isGenerating || isStreaming || !!recovery || isSaving}
+          disabled={isGenerating || !!recovery || isSaving}
           onClose={() => setReview(null)}
         />
       )}
@@ -1203,7 +1044,7 @@ export default function ChapterEditorView({
           bookId={chapter.bookId}
           chapterId={chapter.id}
           payload={{ title, content, summary, notes, status }}
-          disabled={isGenerating || isStreaming || !!recovery}
+          disabled={isGenerating || !!recovery}
           onRestore={applyDraft}
           onCompare={openReview}
           onClose={() => setShowHistory(false)}
@@ -1545,7 +1386,7 @@ export default function ChapterEditorView({
                 }
                 className="w-full min-h-[90px] px-3.5 py-3 rounded-xl border border-border/45 bg-background/55 text-xs font-sans leading-relaxed resize-none focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all shadow-inner"
               />
-              {isStreaming ? (
+              {isGenerating ? (
                 <Button
                   onClick={handleAbortGeneration}
                   variant="destructive"
@@ -1558,7 +1399,7 @@ export default function ChapterEditorView({
                 <Button
                   onClick={handleGenerateText}
                   disabled={
-                    isGenerating ||
+                    !!recovery ||
                     (!aiPrompt.trim() && !(useSummaryAsPrompt && summary)) ||
                     !chapter.book.aiSettings?.apiKey
                   }
@@ -1584,22 +1425,24 @@ export default function ChapterEditorView({
             </div>
 
             {/* Generated Text or Streaming Preview */}
-            {isStreaming && streamedText && (
+            {streamedText && (
               <div className="space-y-2.5 pt-4 border-t border-border/30">
                 <label className="text-xs font-bold tracking-wider uppercase text-muted-foreground animate-pulse">
                   {t({
-                    de: "KI schreibt in Editor...",
-                    en: "AI is writing to editor...",
+                    de: "Vorschau der KI-Antwort",
+                    en: "AI response preview",
                   })}
                 </label>
                 <div className="p-4 rounded-xl border border-border/40 bg-secondary/25 text-xs font-sans leading-relaxed max-h-40 overflow-auto whitespace-pre-wrap shadow-inner text-muted-foreground">
                   {streamedText}
-                  <span className="inline-block w-2.5 h-4 ml-0.5 bg-primary animate-pulse" />
+                  {isGenerating && (
+                    <span className="inline-block w-2.5 h-4 ml-0.5 bg-primary animate-pulse" />
+                  )}
                 </div>
               </div>
             )}
 
-            {!isStreaming && generatedText && (
+            {!isGenerating && generated && (
               <div className="space-y-2.5 pt-4 border-t border-border/30 text-center p-4 bg-green-500/5 border border-green-500/25 rounded-xl animate-in fade-in duration-300">
                 <div className="mx-auto h-8 w-8 rounded-full bg-green-500/10 flex items-center justify-center mb-2">
                   <Check className="h-4 w-4 text-green-600 dark:text-green-400" />
@@ -1612,7 +1455,7 @@ export default function ChapterEditorView({
                 </p>
                 <Button
                   onClick={() => {
-                    setGeneratedText("");
+                    setGenerated(false);
                     setAiPrompt("");
                   }}
                   variant="ghost"

@@ -11,7 +11,7 @@ This repository is a pnpm workspace for the AI-Bucherstellung app. Use these not
 
 ## Build, Test, and Development Commands
 - `pnpm install`: install workspace dependencies.
-- `pnpm dev`: run all workspace dev servers (web app on `http://localhost:3001`).
+- `pnpm dev`: run the web dev server (web app on `http://localhost:3001`).
 - `pnpm dev:web`: run only the Next.js app.
 - `pnpm build`: build all workspaces.
 - `pnpm check-types`: run TypeScript checks across workspaces.
@@ -23,6 +23,10 @@ This repository is a pnpm workspace for the AI-Bucherstellung app. Use these not
 Use TypeScript/TSX with ES modules and strict type checking. Follow the existing formatting in each file (double quotes, semicolons, and grouped imports are common). In `apps/web`, prefer the `@/*` path alias for local imports. Component files are `PascalCase.tsx`, while Next.js route files use `page.tsx` and `route.ts`.
 
 ## Testing Guidelines
+Run `pnpm verify` with Node 24.14+ and pnpm 12.31.0 to build and type-check the workspace and run the unit and standalone integration tests. The integration suite uses a temporary database and a local provider fixture.
+
+For browser regressions, install Chromium once with `pnpm --filter web exec playwright install chromium` or set `CHROMIUM_PATH` to an installed executable. After the build, run `pnpm test:browser`. The Playwright tests launch an isolated server, use a temporary SQLite database and discard the browser profile.
+
 Run `pnpm test:security` for dependency security regressions (Node's built-in test runner). Run `pnpm audit` separately to check current advisories, including dependencies without published fixes.
 
 Run `pnpm --filter web test:history` for the local chapter history tests (Node's built-in test runner, no additional dependencies). There are no coverage requirements. At minimum, run `pnpm check-types` and perform manual UI checks for the affected routes. If you add a test framework, include scripts and document it here.

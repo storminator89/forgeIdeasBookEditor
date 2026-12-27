@@ -17,3 +17,8 @@ apps/web/public/uploads
 dist
 *.tgz
 *.tsbuildinfo
+apps/desktop
+dist-installers
+packages/db/prisma/generated
+**/.env*
+**/*.db*

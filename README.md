@@ -54,7 +54,7 @@ Die Kapitelwahl sowie die Links zum vorherigen/nächsten Kapitel und zurück ins
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)](https://reactjs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
-[![pnpm](https://img.shields.io/badge/pnpm-10+-E82443?style=for-the-badge&logo=pnpm)](https://pnpm.io/)
+[![pnpm](https://img.shields.io/badge/pnpm-12.31.0-E82443?style=for-the-badge&logo=pnpm)](https://pnpm.io/)
 
 [**Deutsch**](#de-deutsch) | [**English**](#en-english)
 
@@ -94,13 +94,13 @@ An AI-powered toolkit for planning, creating, and managing literary projects. Fr
 
 ## Voraussetzungen / Prerequisites
 
-- **Node.js** v20 oder höher
-- **pnpm** 10+ (wird als Package Manager verwendet)
+- **Node.js** ab 24.14 (empfohlen wird die aktuelle 24.x-LTS-Version)
+- **pnpm** 12.31.0 (siehe `packageManager` in `package.json`)
 - **Turso CLI** (optional, für lokale Datenbank-Entwicklung)
 
 pnpm installieren (falls nicht vorhanden):
 ```bash
-npm install -g pnpm
+npm install -g pnpm@12.31.0
 ```
 
 ---
@@ -110,14 +110,14 @@ npm install -g pnpm
 ### 1. Repository klonen
 
 ```bash
-git clone https://github.com/storminator89/forgeIdeasBookEditor.git
+git clone --branch main https://github.com/storminator89/forgeIdeasBookEditor.git
 cd forgeIdeasBookEditor
 ```
 
 ### 2. Dependencies installieren
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ### 3. Umgebungsvariablen einrichten
@@ -125,7 +125,7 @@ pnpm install
 Die App benötigt eine `.env`-Datei im Verzeichnis `apps/web/`. Erstelle diese aus der Vorlage:
 
 ```bash
-cp apps/web/.env.example apps/web/.env
+cp -n apps/web/.env.example apps/web/.env
 ```
 
 Falls keine `.env.example` vorhanden ist, erstelle `apps/web/.env` mit folgendem Inhalt:
@@ -133,9 +133,6 @@ Falls keine `.env.example` vorhanden ist, erstelle `apps/web/.env` mit folgendem
 ```env
 # Datenbankpfad (relativ zum packages/db Verzeichnis)
 DATABASE_URL="file:../../packages/db/dev.db"
-
-# CORS Origin (optional, Standard: http://localhost:3001)
-# CORS_ORIGIN="http://localhost:3001"
 ```
 
 #### Verfügbare Umgebungsvariablen
@@ -143,16 +140,17 @@ DATABASE_URL="file:../../packages/db/dev.db"
 | Variable | Pflicht | Beschreibung | Standardwert |
 |----------|---------|--------------|--------------|
 | `DATABASE_URL` | Ja | Pfad zur SQLite-Datenbank | -- |
-| `CORS_ORIGIN` | Nein | Erlaubte CORS-Origin | `http://localhost:3001` |
+| `ENCRYPTION_KEY` | Für gespeicherte KI-Schlüssel | 64 Hex-Zeichen, einmal mit `openssl rand -hex 32` erzeugen und sicher aufbewahren | – |
 | `NODE_ENV` | Nein | Umgebung (`development`, `production`, `test`) | `development` |
 
 ### 4. Datenbank einrichten
 
 ```bash
+pnpm db:generate
 pnpm db:push
 ```
 
-Dies erstellt die SQLite-Datenbank und synchronisiert das Prisma-Schema. Der Prisma-Client wird automatisch generiert.
+Der erste Befehl erzeugt den Prisma-Client. Der zweite erstellt die SQLite-Datei bei Bedarf und synchronisiert das Schema. Das Upgrade auf Prisma 7.10.1 ändert das Schema nicht. CLI, Client und libSQL-Adapter werden im Workspace gemeinsam versioniert.
 
 ### 5. Entwicklungsserver starten
 
@@ -160,7 +158,7 @@ Dies erstellt die SQLite-Datenbank und synchronisiert das Prisma-Schema. Der Pri
 pnpm dev
 ```
 
-Die App ist unter `http://localhost:3001` erreichbar.
+Die App ist unter `http://localhost:3001` erreichbar. Sie ist für den lokalen Einzelplatzbetrieb ausgelegt. Schreibzugriffe erfordern dieselbe HTTP-Origin (Host und Port).
 
 ---
 
@@ -184,14 +182,35 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 
 ---
 
+## Speichern und Export
+
+Wenn zwei Tabs dasselbe Kapitel bearbeiten, weist der Server das Speichern einer veralteten Fassung zurück. Lade deinen Text im Konflikthinweis herunter, bevor du die Seite aktualisierst. Das lokale Entwurfsangebot bleibt verfügbar, sofern der Browser das Speichern zulässt.
+
+Die KI-Antwort erscheint zuerst als Vorschau. Erst eine abgeschlossene Antwort wird am ursprünglichen Einfügepunkt übernommen, sofern sich der Text inzwischen nicht geändert hat. Bei einem Abbruch bleibt die bisherige Antwort in der Vorschau.
+
+Die Buchvorschau lädt einen gemeinsamen Stand für PDF, EPUB und DOCX. Öffne sie nach Änderungen in einem anderen Tab erneut, um den aktuellen Stand zu exportieren.
+
+## Desktop und Docker
+
+Die installierte Desktop-App nutzt standardmäßig `127.0.0.1:3000`. Bei einem Portkonflikt kann `PORT` geändert werden. Lokale Entwürfe sind an die jeweilige Browser-Origin gebunden. Die Desktop-App speichert Datenbank, Uploads und Schlüssel im Electron-Benutzerverzeichnis. Beim ersten Start kopiert sie eine leere Datenbank aus dem Build. Das vorhandene Benutzerverzeichnis bleibt bei Updates erhalten. Für Backups die App schließen und das gesamte Verzeichnis einschließlich `.env` sichern.
+
+Die Anleitung für Container steht in [DOCKER.md](DOCKER.md).
+
 ## Befehle / Commands
 
 | Befehl | Beschreibung |
 |--------|--------------|
 | `pnpm install` | Alle Dependencies installieren |
-| `pnpm dev` | Alle Dev-Server starten (Web auf Port 3001) |
+| `pnpm dev` | Web-App auf Port 3001 starten |
 | `pnpm dev:web` | Nur die Next.js App starten |
-| `pnpm build` | Alle Workspaces bauen |
+| `pnpm build` | Prisma-Client, Next.js-Standalone-Bundle und Electron-Anwendung bauen |
+| `pnpm test` | Lokale Tests inklusive Sicherheitsprüfungen, Editor und KI-Streams |
+| `pnpm test:integration` | Nach dem Build die Produktions-API mit isolierter SQLite-Datenbank und lokalem KI-Testserver prüfen |
+| `pnpm verify` | Build, Typprüfung, lokale Tests und API-Integrationstests |
+| `pnpm test:browser` | Nach dem Build den Editor und Exporte in Chromium testen |
+| `pnpm desktop:dev` | Electron mit dem lokalen Next.js-Entwicklungsserver starten |
+| `pnpm desktop:pack` | Anwendung für die aktuelle Plattform unter `dist-installers/` entpackt bereitstellen |
+| `pnpm desktop:dist` | Installationspakete für die aktuelle Plattform erzeugen |
 | `pnpm check-types` | TypeScript-Prüfung |
 | `pnpm db:push` | Prisma-Schema auf DB anwenden |
 | `pnpm db:generate` | Prisma-Client generieren |
@@ -205,6 +224,7 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 ```text
 .
 ├── apps/
+│   ├── desktop/              # Electron und Packaging
 │   └── web/                  # Next.js Web App (App Router)
 │       ├── src/
 │       │   ├── app/          # Seiten & API-Routen
@@ -227,6 +247,16 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 
 ## Häufige Probleme / Troubleshooting
 
+### Editor und Exporte testen
+
+```bash
+pnpm verify
+pnpm --filter web exec playwright install chromium
+pnpm test:browser
+```
+
+Alternativ kannst du mit `CHROMIUM_PATH` auf eine vorhandene Chromium-Installation verweisen. Die Browser- und API-Tests starten jeweils einen eigenen Server mit einer temporären Datenbank. Die KI-Tests verwenden ausschließlich einen lokalen Testserver.
+
 ### Lektorat testen
 
 ```bash
@@ -242,9 +272,9 @@ pnpm test:security
 
 Die Sicherheitstests prüfen unter anderem DOCX-Import, fehlerhafte XML-Daten, Cache-Regeln und das HTTP-/HTTPS-Proxyverhalten des Desktop-Downloaders. Das Lockfile darf die entfernten Pakete `braces`, `sprintf-js` und `shadcn` nicht erneut einführen.
 
-Die UI verwendet die lokal übernommene CSS-Datei `apps/web/src/styles/ui-primitives.css` mit beiliegender MIT-Lizenz. Das vollständige shadcn-CLI-Paket ist dafür nicht erforderlich. Die gezielten Overrides für Mammoths `argparse` und den `global-agent` des Electron-Downloaders entfernen die übrigen verwundbaren Abhängigkeiten.
+Die UI verwendet die lokal übernommene CSS-Datei `apps/web/src/styles/ui-primitives.css` mit beiliegender MIT-Lizenz. Das vollständige shadcn-CLI-Paket ist dafür nicht erforderlich. Die noch nötigen Versionsvorgaben für transitive Abhängigkeiten stehen in `pnpm-workspace.yaml`.
 
-Die über pnpm verwalteten Dateien in `patches/` sichern zusätzlich die Cache-Regeln, passen Mammoth an die sichere XML-Parser-API an und erhalten TLS-Optionen beim HTTPS-Proxy-Tunnel. Bei Paketupdates diese Patches und die Regressionstests gemeinsam prüfen; die sichere XML-Parser-Version beibehalten.
+Die über pnpm verwalteten Dateien in `patches/` sichern die Cache-Regeln und passen Mammoth an die aktuelle XML-Parser-API an. Bei Paketupdates diese Patches und die Regressionstests gemeinsam prüfen; die sichere XML-Parser-Version beibehalten.
 
 ### "no such table: global_settings"
 

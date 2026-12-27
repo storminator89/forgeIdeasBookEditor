@@ -125,6 +125,7 @@ test("Electron downloader initialization preserves HTTP proxy and NO_PROXY routi
       try {
         process.env.GLOBAL_AGENT_HTTP_PROXY = "http://127.0.0.1:" + proxy.address().port;
         process.env.GLOBAL_AGENT_HTTPS_PROXY = process.env.GLOBAL_AGENT_HTTP_PROXY;
+        delete process.env.NO_PROXY; delete process.env.no_proxy;
         process.env.GLOBAL_AGENT_NO_PROXY = "";
         require(${JSON.stringify(proxyModule)}).initializeProxy();
         const get = () => new Promise((resolve,reject) => {

@@ -13,21 +13,8 @@ files:
   - "!**/*.map"
 
 asar: true
-asarUnpack:
-  - "**/node_modules/@libsql/**"
-  - "**/node_modules/@prisma/**"
-  - "**/node_modules/.prisma/**"
-  - "**/node_modules/@img/**"
-  - "**/node_modules/@swc/**"
-
-# Everything Next.js needs at runtime: the standalone output (with all
-# patched node_modules), the Prisma schema (for `prisma db push` at
-# first run) and the build/static asset folder.
-extraResources:
-  - from: "build/web"
-    to: "web"
-    filter:
-      - "**/*"
+# electron-builder filters pnpm's hidden virtual store out of extraResources.
+afterPack: scripts/copy-standalone.cjs
 
 mac:
   target:
@@ -67,11 +54,23 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Forge Ideas Book Editor
 
+# Let AppRun probe namespace support instead of unconditionally disabling
+# Chromium's sandbox when launched via the desktop entry.
+appImage:
+  executableArgs: []
+
+deb:
+  packageName: forge-ideas-book-editor
+  artifactName: "forge-ideas-book-editor_${version}_${arch}.${ext}"
+
 linux:
+  executableName: forge-ideas-book-editor
+  maintainer: Forge Ideas Book Editor contributors
+  syncDesktopName: true
   target:
     - AppImage
     - deb
-  icon: resources/icon.png
+  icon: build/linux-icon.png
   category: Office
   synopsis: "Buch-Editor mit KI-Unterstuetzung"
   description: "Lokaler Buch-Editor mit KI-gestuetzter Textgenerierung."

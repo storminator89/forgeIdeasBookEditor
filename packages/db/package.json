@@ -11,21 +11,22 @@
   },
   "scripts": {
     "db:local": "turso dev --db-file local.db",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/push.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@bucherstellung/env": "workspace:*",
-    "@prisma/adapter-libsql": "^7.1.0",
+    "@prisma/adapter-libsql": "catalog:",
     "@prisma/client": "catalog:",
-    "dotenv": "catalog:",
-    "zod": "catalog:"
+    "dotenv": "catalog:"
   },
   "devDependencies": {
     "@bucherstellung/config": "workspace:*",
-    "prisma": "^7.1.0",
-    "typescript": "catalog:"
+    "prisma": "catalog:",
+    "typescript": "catalog:",
+    "@types/node": "catalog:"
   }
 }

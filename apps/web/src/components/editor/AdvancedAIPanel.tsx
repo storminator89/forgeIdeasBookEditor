@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { readGeneration } from "@/lib/ai/events";
 import {
   Sparkles,
   Film,
@@ -229,41 +230,14 @@ export default function AdvancedAIPanel({
         throw new Error(err.error || "Generierung fehlgeschlagen");
       }
 
-      // Process SSE stream
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("Stream nicht verfügbar");
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let accumulated = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || !trimmed.startsWith("data: ")) continue;
-
-          try {
-            const data = JSON.parse(trimmed.slice(6));
-            if (data.text !== undefined) {
-              setImprovedDialog(data.text);
-              accumulated = data.text;
-            } else if (data.token) {
-              accumulated += data.token;
-              setImprovedDialog(accumulated);
-            }
-          } catch {
-            // Skip malformed JSON
-          }
-        }
-      }
+      let partial = "";
+      const result = await readGeneration(response, (token) => {
+        partial += token;
+        setImprovedDialog(partial);
+      });
+      setImprovedDialog(result);
     } catch (err: unknown) {
+      setImprovedDialog("");
       setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
     } finally {
       setIsLoading(false);
@@ -603,6 +577,7 @@ export default function AdvancedAIPanel({
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={isLoading}
                       onClick={() => onInsertText(improvedDialog)}
                       className="flex-1"
                     >

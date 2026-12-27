@@ -50,7 +50,8 @@ export interface BookContext {
  */
 export async function fetchBookContext(
     bookId: string,
-    chapterId?: string
+    chapterId?: string,
+    filters: { characterIds?: string[]; plotPointIds?: string[]; worldElementIds?: string[] } = {},
 ): Promise<BookContext> {
     const book = await prisma.book.findUnique({
         where: { id: bookId },
@@ -67,19 +68,20 @@ export async function fetchBookContext(
         throw new Error("Book not found");
     }
 
+    const selected = (ids?: string[]) => ids?.length ? { bookId, id: { in: ids } } : { bookId };
     // Fetch all context in parallel
     const [characters, plotPoints, worldElements, totalChapterCount] = await Promise.all([
         prisma.character.findMany({
-            where: { bookId },
+            where: selected(filters.characterIds),
             select: { name: true, role: true, description: true, personality: true },
         }),
         prisma.plotPoint.findMany({
-            where: { bookId },
+            where: selected(filters.plotPointIds),
             orderBy: { orderIndex: "asc" },
             select: { title: true, description: true, type: true },
         }),
         prisma.worldElement.findMany({
-            where: { bookId },
+            where: selected(filters.worldElementIds),
             select: { name: true, type: true, description: true },
         }),
         prisma.chapter.count({ where: { bookId } }),
@@ -98,7 +100,7 @@ export async function fetchBookContext(
         });
     } else if (chapterId) {
         const chapter = await prisma.chapter.findUnique({
-            where: { id: chapterId },
+            where: { id: chapterId, bookId },
             select: { title: true, content: true, summary: true, orderIndex: true },
         });
 

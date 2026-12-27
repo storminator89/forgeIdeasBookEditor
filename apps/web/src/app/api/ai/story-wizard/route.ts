@@ -1,8 +1,7 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { completeChat } from "@/lib/server/chat";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions, getGenreConfig } from "@/lib/ai/genre-prompts";
 import prisma from "@bucherstellung/db";
-import { decryptIfNeeded } from "@/lib/crypto";
 
 // Types for wizard responses
 type WizardQuestion = {
@@ -62,7 +61,7 @@ export async function POST(request: NextRequest) {
             where: { id: "default" },
         });
 
-        const apiKey = settings?.apiKey ? decryptIfNeeded(settings.apiKey) : null;
+        const apiKey = settings?.apiKey;
         const apiEndpoint = settings?.apiEndpoint || "https://api.openai.com/v1";
         const model = settings?.model || "gpt-4o-mini";
 
@@ -128,7 +127,7 @@ Genre: ${genre || "Nicht angegeben"}
 
 Generiere 3 Nachfragen.`;
 
-    const response = await callAI(apiEndpoint, apiKey, model, systemPrompt, userPrompt);
+    const response = await completeChat({ apiEndpoint, apiKey, model: model || "gpt-4o-mini" }, systemPrompt, userPrompt, 2048);
 
     try {
         return extractJson<WizardQuestion[]>(response);
@@ -215,12 +214,11 @@ ${answersText}
 
 Generiere jetzt die vollständige Buchstruktur als JSON.`;
 
-    const response = await callAI(apiEndpoint, apiKey, model, systemPrompt, userPrompt, 8192);
+    const response = await completeChat({ apiEndpoint, apiKey, model: model || "gpt-4o-mini" }, systemPrompt, userPrompt, 8192);
 
     try {
         return extractJson<WizardResult>(response);
     } catch (error) {
-        console.error("Parse error:", error, "Response:", response.substring(0, 500));
         throw new Error("Fehler beim Parsen der KI-Antwort");
     }
 }
@@ -245,40 +243,4 @@ function extractJson<T>(text: string): T {
     }
 
     throw new Error("No JSON found in response");
-}
-
-async function callAI(
-    apiEndpoint: string,
-    apiKey: string,
-    model: string,
-    systemPrompt: string,
-    userPrompt: string,
-    maxTokens: number = 2048
-): Promise<string> {
-    const response = await fetch(providerChatUrl(apiEndpoint), {
-        redirect: "error",
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-            model: model || "gpt-4o-mini",
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt },
-            ],
-            temperature: 0.8,
-            max_tokens: maxTokens,
-        }),
-    });
-
-    if (!response.ok) {
-
-        console.error("AI API error:", response.status);
-        throw new Error("KI-API Fehler");
-    }
-
-    const data = await response.json();
-    return data.choices[0]?.message?.content || "";
 }

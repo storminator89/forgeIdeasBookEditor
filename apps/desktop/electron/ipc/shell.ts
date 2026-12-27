@@ -10,7 +10,10 @@ export function openLogsDir(): Promise<string> {
 }
 
 export function openExternalUrl(url: string): Promise<void> {
-  return shell.openExternal(url);
+  if (!URL.canParse(url)) return Promise.resolve();
+  const target = new URL(url);
+  if (!["http:", "https:"].includes(target.protocol)) return Promise.resolve();
+  return shell.openExternal(target.href);
 }
 
 export function getAppInfo(): { name: string; version: string; electron: string; node: string } {

@@ -1,8 +1,7 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { requestChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 import { fetchBookContext, formatContextForPrompt } from "@/lib/ai/fetch-book-context";
 import { extractAIContent, extractJSON } from "@/lib/ai/extract-content";
 
@@ -48,12 +47,7 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
 
         const userPrompt = `Vollständiger Kontext der Geschichte:\n${storyContext}\n\n---\n\nErstelle einen Szenenplan mit ${sceneCount} Szenen für dieses Kapitel.`;
 
-        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
-
-            redirect: "error",
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}` },
-            body: JSON.stringify({
+        const response = await requestChat(aiSettings, {
                 model: aiSettings.model,
                 messages: [
                     { role: "system", content: systemPrompt },
@@ -61,28 +55,23 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
                 ],
                 temperature: aiSettings.temperature,
                 max_tokens: 4000,
-            }),
-        });
+            }, request.signal);
 
         if (!response.ok) {
-
             console.error("Scene planning - AI API error:", response.status);
             return NextResponse.json({ error: "KI-Generierung fehlgeschlagen" }, { status: response.status });
         }
 
         const data = await response.json();
-        if (process.env.NODE_ENV === "development") console.log("Scene planning - AI response:", JSON.stringify(data, null, 2));
 
         const content = extractAIContent(data);
         if (!content) {
-            console.error("Scene planning - No content in response:", JSON.stringify(data, null, 2));
-            return NextResponse.json({ error: "Keine Antwort von KI erhalten", details: data }, { status: 500 });
+            return NextResponse.json({ error: "Keine Antwort von KI erhalten" }, { status: 500 });
         }
 
         const scenePlan = extractJSON(content);
         if (!scenePlan) {
-            console.error("Scene planning - Could not parse JSON from:", content);
-            return NextResponse.json({ error: "KI-Antwort konnte nicht verarbeitet werden", raw: content }, { status: 500 });
+            return NextResponse.json({ error: "KI-Antwort konnte nicht verarbeitet werden" }, { status: 500 });
         }
 
         return NextResponse.json(scenePlan);

@@ -1,8 +1,8 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { extractAIContent } from "@/lib/ai/extract-content";
+import { requestChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 
 type RouteContext = {
     params: Promise<{ bookId: string }>;
@@ -161,7 +161,6 @@ function parseAIResponse(response: string): ConsistencyCheckResponse {
             checkedAt: new Date().toISOString(),
         };
     } catch (error) {
-        console.error("Failed to parse AI response:", error, "\nResponse:", response);
 
         // Return a fallback response
         return {
@@ -255,14 +254,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         });
 
         // Call AI API
-        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
-            redirect: "error",
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}`,
-            },
-            body: JSON.stringify({
+        const response = await requestChat(aiSettings, {
                 model: aiSettings.model,
                 messages: [
                     {
@@ -276,11 +268,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
                 ],
                 temperature: 0.3, // Lower temperature for more consistent analysis
                 max_tokens: 4000,
-            }),
-        });
+            }, request.signal);
 
         if (!response.ok) {
-
             console.error("AI API error:", response.status);
             return NextResponse.json(
                 { error: "KI-Analyse fehlgeschlagen" },
@@ -289,7 +279,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         }
 
         const data = await response.json();
-        const aiResponseText = data.choices?.[0]?.message?.content || "";
+        const aiResponseText = extractAIContent(data) || "";
 
         if (!aiResponseText) {
             return NextResponse.json(

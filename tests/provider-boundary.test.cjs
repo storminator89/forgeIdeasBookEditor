@@ -1,24 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
-const vm = require("node:vm");
-const ts = require("typescript");
-
-function loadHelper(name) {
-    const helperPath = path.join(__dirname, "../apps/web/src/lib", name + ".ts");
-    const source = fs.readFileSync(helperPath, "utf8");
-    const code = ts.transpileModule(source, { compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-    }}).outputText;
-    const exports = {};
-    vm.runInNewContext(code, { exports, URL, Object, Error, Boolean, Number, RegExp });
-    // Convert values to the test realm for Node's strict prototype comparison.
-    return exports;
-}
-const { credentialsPatch, normalizeProviderEndpoint, providerChatUrl, publicSettings } = loadHelper("provider-settings");
-const { isLocalRequest } = loadHelper("loopback-request");
+const { credentialsPatch, normalizeProviderEndpoint, providerChatUrl, publicSettings } =
+    require("../apps/web/src/lib/provider-settings.ts");
+const { isLocalRequest } = require("../apps/web/src/lib/loopback-request.ts");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("provider settings never serialize stored key strings", () => {

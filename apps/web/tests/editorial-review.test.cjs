@@ -1,52 +1,10 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const ts = require("typescript");
-
-// Transpile only the local modules under test, as in library.test.cjs.
-function loadEditorial() {
-  const cache = new Map();
-  function load(name) {
-    if (cache.has(name)) return cache.get(name);
-    const source = fs.readFileSync(
-      path.join(__dirname, `../src/lib/${name}.ts`),
-      "utf8",
-    );
-    const { outputText } = ts.transpileModule(source, {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    });
-    const exports = {};
-    cache.set(name, exports);
-    new Function("exports", "require", outputText)(exports, (specifier) => {
-      if (!/^\.\/editorial-(diff|rules|review)$/.test(specifier)) {
-        throw new Error(`Unexpected dependency: ${specifier}`);
-      }
-      return load(specifier.slice(2));
-    });
-    return exports;
-  }
-  return {
-    ...load("editorial-review"),
-    ...load("editorial-diff"),
-    ...load("editorial-rules"),
-  };
-}
-
-const {
-  compareDocuments,
-  applyDecisions,
-  suggestions,
-  changeIndex,
-  changedRanges,
-  withSpacing,
-  textDifferences,
-  editorialFindings,
-} = loadEditorial();
+require("tsx/cjs");
+const { compareDocuments, applyDecisions, suggestions, withSpacing, changeIndex } = require("../src/lib/editorial-review.ts");
+const { changedRanges, textDifferences } = require("../src/lib/editorial-diff.ts");
+const { editorialFindings } = require("../src/lib/editorial-rules.ts");
 const text = (value, marks) => ({
   type: "text",
   text: value,
@@ -266,16 +224,10 @@ test("rejects stale text even for a zero-width insertion", () => {
 
 test("large unrelated comparisons terminate within a bounded subprocess", () => {
   // Isolate synchronous work so a regression cannot hang the test runner.
-  const script = `const path = require('node:path');
-    const fs = require('node:fs');
-    const ts = require('typescript');
-    const source = fs.readFileSync(path.join(${JSON.stringify(__dirname)}, '../src/lib/editorial-diff.ts'), 'utf8');
-    const js = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022}}).outputText;
-    const exports = {}; new Function('exports', js)(exports);
+  const script = `const { changedRanges } = require("../src/lib/editorial-diff.ts");
     const a = Array.from({length: 12000}, (_, i) => 'old' + i);
     const b = Array.from({length: 12000}, (_, i) => 'new' + i);
-    const ranges = exports.changedRanges(a, b);
+    const ranges = changedRanges(a, b);
     if (ranges.length !== 1 || ranges[0].oldTo !== a.length || ranges[0].to !== b.length) process.exit(1);`;
   const result = spawnSync(process.execPath, ["-e", script], {
     cwd: __dirname,

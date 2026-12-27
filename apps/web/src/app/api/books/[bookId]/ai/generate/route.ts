@@ -1,197 +1,18 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { fetchBookContext, type BookContext } from "@/lib/ai/fetch-book-context";
+import { generationResponse } from "@/lib/server/generation";
+import { readBody, respond } from "@/lib/server/api";
+import { ids } from "@/lib/server/book-input";
+import { z } from "zod";
+import { requestChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 
 type RouteContext = {
     params: Promise<{ bookId: string }>;
 };
 
-interface AIContext {
-    book: {
-        title: string;
-        genre: string | null;
-        writingStyle: string | null;
-        targetAudience: string | null;
-        language: string;
-    };
-    characters: Array<{
-        name: string;
-        role: string;
-        description: string | null;
-        personality: string | null;
-    }>;
-    previousChapters: Array<{
-        title: string;
-        content: string;
-        summary: string | null;
-        orderIndex: number;
-    }>;
-    currentChapter: {
-        title: string;
-        content: string;
-        summary: string | null;
-        orderIndex: number;
-    } | null;
-    nextChapters: Array<{
-        title: string;
-        summary: string | null;
-        orderIndex: number;
-    }>;
-    totalChapterCount: number;
-    plotPoints: Array<{
-        title: string;
-        description: string | null;
-        type: string;
-    }>;
-    worldElements: Array<{
-        name: string;
-        type: string;
-        description: string | null;
-    }>;
-}
-
-// Aggregate context for AI generation
-async function aggregateContext(
-    bookId: string,
-    chapterId?: string,
-    selectedCharacterIds?: string[],
-    selectedPlotPointIds?: string[],
-    selectedWorldElementIds?: string[]
-): Promise<AIContext> {
-    const book = await prisma.book.findUnique({
-        where: { id: bookId },
-        select: {
-            title: true,
-            genre: true,
-            writingStyle: true,
-            targetAudience: true,
-            language: true,
-        },
-    });
-
-    if (!book) {
-        throw new Error("Book not found");
-    }
-
-    // Get characters (all or selected)
-    const characters = await prisma.character.findMany({
-        where: {
-            bookId,
-            ...(selectedCharacterIds && selectedCharacterIds.length > 0 && {
-                id: { in: selectedCharacterIds },
-            }),
-        },
-        select: {
-            name: true,
-            role: true,
-            description: true,
-            personality: true,
-        },
-    });
-
-    // Get previous and next chapters if current chapter is specified
-    let previousChapters: AIContext["previousChapters"] = [];
-    let nextChapters: AIContext["nextChapters"] = [];
-    let currentChapter: AIContext["currentChapter"] = null;
-    let totalChapterCount = 0;
-
-    // Always get total chapter count for this book
-    totalChapterCount = await prisma.chapter.count({
-        where: { bookId },
-    });
-
-    if (chapterId) {
-        const chapter = await prisma.chapter.findUnique({
-            where: { id: chapterId },
-            select: {
-                title: true,
-                content: true,
-                summary: true,
-                orderIndex: true,
-            },
-        });
-
-        if (chapter) {
-            currentChapter = chapter;
-
-            // Get previous chapters (for story context) - include full content!
-            previousChapters = await prisma.chapter.findMany({
-                where: {
-                    bookId,
-                    orderIndex: { lt: chapter.orderIndex },
-                },
-                orderBy: { orderIndex: "asc" },
-                select: {
-                    title: true,
-                    content: true,
-                    summary: true,
-                    orderIndex: true,
-                },
-            });
-
-            // Get next chapters (to know the story continues)
-            nextChapters = await prisma.chapter.findMany({
-                where: {
-                    bookId,
-                    orderIndex: { gt: chapter.orderIndex },
-                },
-                orderBy: { orderIndex: "asc" },
-                select: {
-                    title: true,
-                    summary: true,
-                    orderIndex: true,
-                },
-            });
-        }
-    }
-
-    // Get plot points (all or selected)
-    const plotPoints = await prisma.plotPoint.findMany({
-        where: {
-            bookId,
-            ...(selectedPlotPointIds && selectedPlotPointIds.length > 0 && {
-                id: { in: selectedPlotPointIds },
-            }),
-        },
-        orderBy: { orderIndex: "asc" },
-        select: {
-            title: true,
-            description: true,
-            type: true,
-        },
-    });
-
-    // Get world elements (all or selected)
-    const worldElements = await prisma.worldElement.findMany({
-        where: {
-            bookId,
-            ...(selectedWorldElementIds && selectedWorldElementIds.length > 0 && {
-                id: { in: selectedWorldElementIds },
-            }),
-        },
-        select: {
-            name: true,
-            type: true,
-            description: true,
-        },
-    });
-
-    return {
-        book,
-        characters,
-        previousChapters,
-        currentChapter,
-        nextChapters,
-        totalChapterCount,
-        plotPoints,
-        worldElements,
-    };
-}
-
-// Build system prompt from context
-function buildSystemPrompt(context: AIContext, customSystemPrompt?: string): string {
+function buildSystemPrompt(context: BookContext, customSystemPrompt?: string): string {
     const currentChapterNum = context.currentChapter ? context.currentChapter.orderIndex + 1 : 1;
     const totalChapters = context.totalChapterCount || 1;
     const isLastChapter = context.nextChapters.length === 0;
@@ -311,11 +132,24 @@ Aktuelles Kapitel: ${currentChapterNum} von ${totalChapters}`;
     return prompt;
 }
 
+const generateInput = z.object({
+    prompt: z.string().optional(),
+    chapterId: z.string().min(1).optional(),
+    characterIds: ids.optional(),
+    plotPointIds: ids.optional(),
+    worldElementIds: ids.optional(),
+    useSummaryAsPrompt: z.boolean().optional(),
+    targetLength: z.enum(["short", "medium", "long"]).optional(),
+    maxTokens: z.number().int().positive().max(2147483647).optional(),
+    temperature: z.number().min(0).max(2).optional(),
+    stream: z.boolean().optional(),
+});
+
 // POST generate text with AI
 export async function POST(request: NextRequest, { params }: RouteContext) {
-    try {
+    return respond(async () => {
         const { bookId } = await params;
-        const body = await request.json();
+        const body = await readBody(request, generateInput);
         const {
             prompt,
             chapterId,
@@ -341,13 +175,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         }
 
         // Aggregate context
-        const context = await aggregateContext(
-            bookId,
-            chapterId,
-            characterIds,
-            plotPointIds,
-            worldElementIds
-        );
+        const context = await fetchBookContext(bookId, chapterId, { characterIds, plotPointIds, worldElementIds });
+        if (chapterId && !context.currentChapter) {
+            return NextResponse.json({ error: "Chapter not found" }, { status: 404 });
+        }
 
         // Determine length instruction and max tokens
         let lengthInstruction = "";
@@ -407,186 +238,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
             apiRequestBody.stream = true;
         }
 
-        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
+        const response = await requestChat(aiSettings, apiRequestBody, request.signal);
 
-            redirect: "error",
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}`,
-            },
-            body: JSON.stringify(apiRequestBody),
-        });
-
-        if (!response.ok) {
-
-            console.error("AI API error:", response.status);
-            return NextResponse.json(
-                { error: "AI generation failed" },
-                { status: response.status }
-            );
-        }
-
-        // Handle streaming response
-        if (wantsStream && response.body) {
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let fullText = "";
-
-            const stream = new ReadableStream({
-                async start(controller) {
-                    let buffer = "";
-
-                    try {
-                        while (true) {
-                            const { done, value } = await reader.read();
-                            if (done) break;
-
-                            buffer += decoder.decode(value, { stream: true });
-                            const lines = buffer.split("\n");
-                            // Keep last incomplete line in buffer
-                            buffer = lines.pop() || "";
-
-                            for (const line of lines) {
-                                const trimmedLine = line.trim();
-                                if (!trimmedLine || !trimmedLine.startsWith("data: ")) continue;
-
-                                const data = trimmedLine.slice(6);
-                                if (data === "[DONE]") {
-                                    // Stream complete - clean up text and send final event
-                                    let cleanText = fullText;
-                                    cleanText = cleanText.replace(/^```html\s*/i, "").replace(/```\s*$/, "").trim();
-                                    if (!/<\/?[a-z][\s\S]*>/i.test(cleanText)) {
-                                        cleanText = cleanText
-                                            .split(/\n\n+/)
-                                            .map((para: string) => `<p>${para.trim().replace(/\n/g, "<br>")}</p>`)
-                                            .join("");
-                                    }
-                                    controller.enqueue(
-                                        `event: done\ndata: ${JSON.stringify({ text: cleanText })}\n\n`
-                                    );
-                                    controller.close();
-                                    return;
-                                }
-
-                                try {
-                                    const parsed = JSON.parse(data);
-                                    const choice = parsed.choices?.[0];
-                                    // Only stream actual content tokens - skip reasoning/thinking
-                                    const token = choice?.delta?.content || "";
-                                    if (token) {
-                                        fullText += token;
-                                        controller.enqueue(
-                                            `event: token\ndata: ${JSON.stringify({ token })}\n\n`
-                                        );
-                                    }
-                                } catch {
-                                    // Skip malformed JSON chunks
-                                }
-                            }
-                        }
-
-                        // If we exit the loop without [DONE], send what we have
-                        if (fullText) {
-                            let cleanText = fullText;
-                            cleanText = cleanText.replace(/^```html\s*/i, "").replace(/```\s*$/, "").trim();
-                            if (!/<\/?[a-z][\s\S]*>/i.test(cleanText)) {
-                                cleanText = cleanText
-                                    .split(/\n\n+/)
-                                    .map((para: string) => `<p>${para.trim().replace(/\n/g, "<br>")}</p>`)
-                                    .join("");
-                            }
-                            controller.enqueue(
-                                `event: done\ndata: ${JSON.stringify({ text: cleanText })}\n\n`
-                            );
-                        }
-                        controller.close();
-                    } catch (error) {
-                        console.error("Stream processing error:", error);
-                        controller.enqueue(
-                            `event: error\ndata: ${JSON.stringify({ error: "Stream processing failed" })}\n\n`
-                        );
-                        controller.close();
-                    }
-                },
-            });
-
-            return new Response(stream, {
-                headers: {
-                    "Content-Type": "text/event-stream",
-                    "Cache-Control": "no-cache",
-                    "Connection": "keep-alive",
-                },
-            });
-        }
-
-        // Non-streaming response (existing behavior)
-        const data = await response.json().catch(() => ({ error: "Invalid JSON response from AI API" }));
-
-        if (process.env.NODE_ENV === "development") {
-            console.log("AI API Full Response:", JSON.stringify(data, null, 2));
-        }
-
-        // Robust text extraction
-        const choice = data.choices?.[0];
-        let generatedText = "";
-
-        // Check standard fields and provider-specific fields
-        // o1 uses 'reasoning_content', qwen uses 'reasoning'
-        if (typeof choice?.message?.content === "string" && choice.message.content.length > 0) {
-            generatedText = choice.message.content;
-
-            // Sometimes local models leak reasoning in <thinking> tags within the content
-            generatedText = generatedText.replace(/<thinking>[\s\S]*?<\/thinking>/gi, "").trim();
-        } else if (typeof choice?.message?.reasoning_content === "string" && choice.message.reasoning_content.length > 0) {
-            generatedText = choice.message.reasoning_content;
-        } else if (typeof choice?.message?.reasoning === "string" && choice.message.reasoning.length > 0) {
-            generatedText = choice.message.reasoning;
-        } else if (typeof choice?.text === "string") {
-            generatedText = choice.text;
-        } else if (typeof choice?.message === "string") {
-            generatedText = choice.message;
-        }
-
-        if (!generatedText || generatedText.trim().length === 0) {
-            console.error("No usable text found in AI response. Data:", JSON.stringify(data, null, 2));
-
-            // Check for specific error reasons in the response
-            const finishReason = choice?.finish_reason;
-            let errorMsg = data.error?.message || data.error || (finishReason ? `AI stopped without content: ${finishReason}` : "No text generated by AI model");
-
-            if (data.choices && data.choices.length === 0) {
-                errorMsg = "AI provider returned 0 choices. This might be due to content filtering.";
-            }
-
-            return NextResponse.json(
-                { error: errorMsg, details: data },
-                { status: 500 }
-            );
-        }
-
-        // Clean up markdown code blocks if the AI included them despite instructions
-        generatedText = generatedText.replace(/^```html\s*/i, "").replace(/```\s*$/, "").trim();
-
-        // Fallback: If no HTML tags are found, convert plain text newlines to HTML
-        if (!/<\/?[a-z][\s\S]*>/i.test(generatedText)) {
-            generatedText = generatedText
-                .split(/\n\n+/)
-                .map((para: string) => `<p>${para.trim().replace(/\n/g, "<br>")}</p>`)
-                .join("");
-        }
-
-        return NextResponse.json({
-            text: generatedText,
-            usage: data.usage,
-        });
-    } catch (error) {
-        console.error("Failed to generate text:", error);
-        return NextResponse.json(
-            { error: "Failed to generate text" },
-            { status: 500 }
-        );
-    }
+        return generationResponse(response, "chapter", wantsStream);
+    });
 }
 
 // GET context preview (for debugging/displaying)
@@ -596,7 +251,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         const { searchParams } = new URL(request.url);
         const chapterId = searchParams.get("chapterId") || undefined;
 
-        const context = await aggregateContext(bookId, chapterId);
+        const context = await fetchBookContext(bookId, chapterId);
         const aiSettings = await prisma.aISettings.findUnique({
             where: { bookId },
         });

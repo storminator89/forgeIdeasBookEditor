@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { recordWritingProgress } from "@/lib/writing-progress";
 
-import { checkpointChapter, type ChapterDraft } from "@/lib/chapter-history";
+import {
+  checkpointChapter,
+  isChapterDraft,
+  type ChapterDraft,
+} from "@/lib/chapter-history";
 
 type RecoveryDraft = { payload: ChapterDraft; savedAt: string };
 function isDraft(value: unknown): value is RecoveryDraft {
@@ -15,15 +19,8 @@ function isDraft(value: unknown): value is RecoveryDraft {
     typeof value.savedAt !== "string"
   )
     return false;
-  const payload = value.payload;
   return (
-    !!payload &&
-    typeof payload === "object" &&
-    ["title", "content", "summary", "notes", "status"].every(
-      (key) =>
-        key in payload &&
-        typeof (payload as Record<string, unknown>)[key] === "string",
-    )
+    isChapterDraft(value.payload) && Number.isFinite(Date.parse(value.savedAt))
   );
 }
 
@@ -33,6 +30,7 @@ export function useChapterAutosave({
   payload,
   initialPayload,
   initialWordCount,
+  initialVersion,
   onRestore,
 }: {
   bookId: string;
@@ -40,8 +38,12 @@ export function useChapterAutosave({
   payload: ChapterDraft;
   initialPayload: ChapterDraft;
   initialWordCount: number;
+  initialVersion: string;
   onRestore: (draft: ChapterDraft) => void;
 }) {
+  const version = useRef(initialVersion);
+  const [conflict, setConflict] = useState(false);
+  const ownDraft = useRef<string | null>(null);
   const initialSnapshot = useRef(JSON.stringify(initialPayload));
   const [savedSnapshot, setSavedSnapshot] = useState(initialSnapshot.current);
   const [isSaving, setIsSaving] = useState(false);
@@ -60,7 +62,9 @@ export function useChapterAutosave({
   const isDirty = snapshot !== savedSnapshot;
   useEffect(() => {
     try {
-      const value: unknown = JSON.parse(localStorage.getItem(key) || "null");
+      const stored = localStorage.getItem(key);
+      const value: unknown = JSON.parse(stored || "null");
+      if (isDraft(value)) ownDraft.current = stored;
       if (
         isDraft(value) &&
         JSON.stringify(value.payload) !== initialSnapshot.current
@@ -79,17 +83,25 @@ export function useChapterAutosave({
     if (!ready || recovery) return;
     try {
       if (isDirty) {
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            payload: JSON.parse(snapshot),
-            savedAt: new Date().toISOString(),
-          }),
-        );
+        const serialized = JSON.stringify({
+          payload: JSON.parse(snapshot),
+          savedAt: new Date().toISOString(),
+        });
+        localStorage.setItem(key, serialized);
+        ownDraft.current = serialized;
         setLocalDraftAvailable(true);
       } else {
-        localStorage.removeItem(key);
+        // Another tab may already have written a newer recovery draft.
+        if (
+          ownDraft.current &&
+          localStorage.getItem(key) === ownDraft.current
+        ) {
+          localStorage.removeItem(key);
+        }
+        ownDraft.current = null;
         setLocalDraftAvailable(false);
+        setSaveError(false);
+        setConflict(false);
       }
     } catch {
       setLocalDraftAvailable(false);
@@ -116,13 +128,19 @@ export function useChapterAutosave({
             `/api/books/${bookId}/chapters/${chapterId}`,
             {
               method: "PATCH",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                "X-Chapter-Version": version.current,
+              },
               body: submitted,
               signal: controller.signal,
             },
           );
+          if (response.status === 409) setConflict(true);
           if (!response.ok) throw new Error("Save failed");
           const saved = await response.json();
+          version.current = saved.updatedAt;
+          setConflict(false);
           const previousDraft: ChapterDraft = JSON.parse(previous);
           const submittedDraft: ChapterDraft = JSON.parse(submitted);
           if (
@@ -166,7 +184,7 @@ export function useChapterAutosave({
   }, [snapshot, isDirty, ready, recovery, saveChapter, savedSnapshot]);
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (isDirty || recovery) {
+      if (isDirty || recovery || inFlight.current) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -196,11 +214,6 @@ export function useChapterAutosave({
     }
   };
   const discardDraft = () => {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* Storage unavailable. */
-    }
     setRecovery(null);
   };
   return {
@@ -208,6 +221,7 @@ export function useChapterAutosave({
     isSaving,
     isDirty,
     saveError,
+    conflict,
     lastSaved,
     localDraftAvailable,
     recovery,

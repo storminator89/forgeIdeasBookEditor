@@ -385,10 +385,9 @@ function Collection({ shelf }: { shelf: Shelf }) {
             {!isLoading &&
               !loadError &&
               t(
-                {
-                  de: "{{count}} Buchprojekte gefunden",
-                  en: "{{count}} book projects found",
-                },
+                filtered.length === 1
+                  ? { de: "Ein Buchprojekt gefunden", en: "One book project found" }
+                  : { de: "{{count}} Buchprojekte gefunden", en: "{{count}} book projects found" },
                 { count: filtered.length },
               )}
           </div>

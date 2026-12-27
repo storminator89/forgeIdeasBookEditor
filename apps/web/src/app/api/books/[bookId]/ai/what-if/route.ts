@@ -1,8 +1,7 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { requestChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 import { fetchBookContext, formatContextForPrompt } from "@/lib/ai/fetch-book-context";
 import { extractAIContent, extractJSON } from "@/lib/ai/extract-content";
 
@@ -65,12 +64,7 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
 
         const userPrompt = `Vollständiger Kontext der Geschichte:\n${storyContext}\n\n---\n\nErkunde folgendes "Was wäre wenn"-Szenario:\n\n${scenario}`;
 
-        const response = await fetch(providerChatUrl(aiSettings.apiEndpoint), {
-
-            redirect: "error",
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${decryptIfNeeded(aiSettings.apiKey)}` },
-            body: JSON.stringify({
+        const response = await requestChat(aiSettings, {
                 model: aiSettings.model,
                 messages: [
                     { role: "system", content: systemPrompt },
@@ -78,28 +72,23 @@ Antworte AUSSCHLIESSLICH mit gültigem JSON (kein anderer Text, nur JSON):
                 ],
                 temperature: Math.min(aiSettings.temperature + 0.2, 1.0),
                 max_tokens: explorationDepth === "long" ? 8000 : 4000,
-            }),
-        });
+            }, request.signal);
 
         if (!response.ok) {
-
             console.error("What-if - AI API error:", response.status);
             return NextResponse.json({ error: "KI-Generierung fehlgeschlagen" }, { status: response.status });
         }
 
         const data = await response.json();
-        if (process.env.NODE_ENV === "development") console.log("What-if - AI response:", JSON.stringify(data, null, 2));
 
         const content = extractAIContent(data);
         if (!content) {
-            console.error("What-if - No content in response:", JSON.stringify(data, null, 2));
-            return NextResponse.json({ error: "Keine Antwort von KI erhalten", details: data }, { status: 500 });
+            return NextResponse.json({ error: "Keine Antwort von KI erhalten" }, { status: 500 });
         }
 
         const result = extractJSON(content);
         if (!result) {
-            console.error("What-if - Could not parse JSON from:", content);
-            return NextResponse.json({ error: "KI-Antwort konnte nicht verarbeitet werden", raw: content }, { status: 500 });
+            return NextResponse.json({ error: "KI-Antwort konnte nicht verarbeitet werden" }, { status: 500 });
         }
 
         return NextResponse.json(result);

@@ -1,13 +1,11 @@
 "use client";
 
 import { useEditor, EditorContent, Editor, createDocument, type JSONContent } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/extension-bubble-menu";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import Typography from "@tiptap/extension-typography";
-import Underline from "@tiptap/extension-underline";
-import Image from "@tiptap/extension-image";
+import { EditorImage, insertImage, useImageSelection, type ImageSize } from "./editor-images";
 import {
     Bold,
     Italic,
@@ -45,6 +43,8 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { readGeneration } from "@/lib/ai/events";
+import { toast } from "sonner";
 import { useI18n } from "@/components/locale-provider";
 import { Label } from "@/components/ui/label";
 
@@ -238,11 +238,8 @@ export type EditorialSession = {
 
 export interface RichTextEditorRef {
     beginReview: () => EditorialSession | null;
-    insertContent: (content: string) => void;
-    deleteRange: (range: { from: number; to: number }) => void;
-    getSelection: () => { from: number; to: number };
+    beginInsertion: () => ((html: string) => boolean) | null;
     focus: () => void;
-    isFocused: () => boolean;
 }
 
 const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
@@ -256,14 +253,13 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         aiContext,
         hideToolbar = false,
     }, ref) {
+        const { t } = useI18n();
         const [showImageDialog, setShowImageDialog] = useState(false);
         const [imageUrl, setImageUrl] = useState("");
-        const [imageSize, setImageSize] = useState<"large" | "medium" | "small">("large");
+        const [imageSize, setImageSize] = useState<ImageSize>("large");
         const [isUploading, setIsUploading] = useState(false);
         const [uploadError, setUploadError] = useState<string | null>(null);
         const fileInputRef = useRef<HTMLInputElement>(null);
-        const [selectedImage, setSelectedImage] = useState<HTMLImageElement | null>(null);
-        const [imageToolbarPos, setImageToolbarPos] = useState<{ top: number; left: number } | null>(null);
         const [, setSelectionUpdateTrigger] = useState(0); // Used to force re-render on selection change
 
         // Inline AI states
@@ -273,106 +269,9 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         const [aiMenuPos, setAiMenuPos] = useState<{ top: number; left: number } | null>(null);
         const [hasSelection, setHasSelection] = useState(false);
 
-    // Get CSS class based on image size - professional book styling
-    const getImageClass = (size: "large" | "medium" | "small") => {
-        switch (size) {
-            case "small":
-                return "float-right clear-right ml-6 mb-4 mt-1 w-[30%] max-w-[180px]";
-            case "medium":
-                return "float-right clear-right ml-6 mb-4 mt-1 w-[45%] max-w-[280px]";
-            case "large":
-            default:
-                return "block mx-auto my-6 w-full max-w-full clear-both";
-        }
-    };
-
-    // Handle image click to show edit toolbar
-    const handleImageClick = useCallback((e: MouseEvent) => {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'IMG' && target.closest('.ProseMirror')) {
-            const img = target as HTMLImageElement;
-            setSelectedImage(img);
-            const rect = img.getBoundingClientRect();
-            const editorRect = img.closest('.ProseMirror')?.getBoundingClientRect();
-            if (editorRect) {
-                setImageToolbarPos({
-                    top: rect.top - editorRect.top - 50,
-                    left: Math.max(0, rect.left - editorRect.left + rect.width / 2 - 100),
-                });
-            }
-        } else if (!target.closest('.image-edit-toolbar')) {
-            setSelectedImage(null);
-            setImageToolbarPos(null);
-        }
-    }, []);
-
-    // Update image size
-    const updateSelectedImageSize = (size: "large" | "medium" | "small") => {
-        if (selectedImage && editor) {
-            const src = selectedImage.getAttribute('src');
-            let pos = -1;
-
-            // Find the image node position by scanning the document
-            editor.state.doc.descendants((node, p) => {
-                if (node.type.name === 'image' && node.attrs.src === src) {
-                    pos = p;
-                    return false; // Stop iteration
-                }
-                return true;
-            });
-
-            if (pos >= 0) {
-                editor.chain()
-                    .setNodeSelection(pos)
-                    .updateAttributes('image', { class: `rounded-lg h-auto shadow-md ${getImageClass(size)}` })
-                    .run();
-
-                // Force a small delay to ensure UI updates if needed, though Tiptap should handle it
-                setTimeout(() => {
-                    editor.view.focus();
-                }, 10);
-            }
-
-            setSelectedImage(null);
-            setImageToolbarPos(null);
-        }
-    };
-
-    // Delete selected image
-    const deleteSelectedImage = () => {
-        if (selectedImage && editor) {
-            const src = selectedImage.getAttribute('src');
-            let pos = -1;
-
-            editor.state.doc.descendants((node, p) => {
-                if (node.type.name === 'image' && node.attrs.src === src) {
-                    pos = p;
-                    return false;
-                }
-                return true;
-            });
-
-            if (pos >= 0) {
-                editor.chain()
-                    .setNodeSelection(pos)
-                    .deleteSelection()
-                    .run();
-            }
-            setSelectedImage(null);
-            setImageToolbarPos(null);
-        }
-    };
-
-    // Add click listener for images
-    useEffect(() => {
-        document.addEventListener('click', handleImageClick);
-        return () => document.removeEventListener('click', handleImageClick);
-    }, [handleImageClick]);
-
     // Memoize extensions to prevent duplicate extension warnings
     const extensions = useMemo(() => [
         StarterKit.configure({
-            underline: false,
             heading: {
                 levels: [1, 2, 3],
             },
@@ -383,27 +282,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         }),
         Highlight,
         Typography,
-        Underline,
-        // Extended Image extension to support dynamic class attribute
-        Image.extend({
-            addAttributes() {
-                return {
-                    ...this.parent?.(),
-                    class: {
-                        default: 'rounded-lg h-auto shadow-md block mx-auto my-6 w-full max-w-full clear-both',
-                        parseHTML: element => element.getAttribute('class'),
-                        renderHTML: attributes => {
-                            if (!attributes.class) {
-                                return {};
-                            }
-                            return { class: attributes.class };
-                        },
-                    },
-                };
-            },
-        }).configure({
-            allowBase64: true,
-        }),
+        EditorImage,
     ], [placeholder]);
 
     const editor = useEditor({
@@ -481,6 +360,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         },
     });
 
+    const { selection: imageToolbarPos, editImage } = useImageSelection(editor);
+
     useImperativeHandle(ref, () => ({
         beginReview: () => {
             if (!editor || editor.isDestroyed || isAILoading || isUploading) return null;
@@ -494,31 +375,14 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                 apply: (next) => isCurrent() && editor.commands.setContent(next, { errorOnInvalidContent: true }),
             };
         },
-        insertContent: (htmlOrText: string) => {
-            if (editor) {
-                editor.chain().insertContent(htmlOrText).run();
-            }
+        beginInsertion: () => {
+            if (!editor || editor.isDestroyed || isAILoading || isUploading) return null;
+            const { doc, selection } = editor.state;
+            // Do not replace selected prose or user edits made during generation.
+            return html => !editor.isDestroyed && editor.state.doc.eq(doc)
+                && editor.chain().focus().insertContentAt(selection.to, html).run();
         },
-        deleteRange: (range: { from: number; to: number }) => {
-            if (editor) {
-                editor.chain().deleteRange(range).run();
-            }
-        },
-        getSelection: () => {
-            if (editor) {
-                const { from, to } = editor.state.selection;
-                return { from, to };
-            }
-            return { from: 0, to: 0 };
-        },
-        focus: () => {
-            if (editor) {
-                editor.commands.focus();
-            }
-        },
-        isFocused: () => {
-            return editor ? editor.isFocused : false;
-        }
+        focus: () => editor?.commands.focus(),
     }), [editor, isAILoading, isUploading]);
 
     // Inline AI handler
@@ -526,7 +390,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         if (!editor || !bookId) return;
 
         const { from, to } = editor.state.selection;
-        const selectedText = editor.state.doc.textBetween(from, to, "\n");
+        const original = editor.state.doc;
+        const selectedText = original.textBetween(from, to, "\n");
 
         if (!selectedText && action !== "continue") return;
 
@@ -548,72 +413,23 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                 signal: abortController.signal,
             });
 
-            if (!response.ok) {
-                const error = await response.json();
-                console.error("AI error:", error.error);
+            const result = await readGeneration(response, () => {});
+            if (editor.isDestroyed || !editor.state.doc.eq(original)) {
+                toast.error(t({ de: "Der Text hat sich geändert. Bitte versuche es erneut.", en: "Text changed. Please try again." }));
                 return;
             }
-
-            // Process SSE stream
-            const reader = response.body?.getReader();
-            if (!reader) return;
-
-            const decoder = new TextDecoder();
-            let buffer = "";
-            let resultText = "";
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split("\n");
-                buffer = lines.pop() || "";
-
-                for (const line of lines) {
-                    const trimmedLine = line.trim();
-                    if (!trimmedLine) continue;
-
-                    if (trimmedLine.startsWith("data: ")) {
-                        const dataStr = trimmedLine.slice(6);
-                        try {
-                            const data = JSON.parse(dataStr);
-
-                            if (data.text !== undefined) {
-                                resultText = data.text;
-                            } else if (data.token) {
-                                resultText += data.token;
-
-                                // For "continue", stream directly into editor
-                                if (action === "continue") {
-                                    editor.chain().focus().insertContent(data.token).run();
-                                }
-                                // For other actions, don't touch editor during streaming
-                                // The BubbleMenu shows the streamedText preview
-                            }
-                        } catch {
-                            // Skip malformed JSON
-                        }
-                    }
-                }
-            }
-
-            // For non-continue actions, replace the selection with the final text
-            if (action !== "continue" && resultText) {
-                editor.chain().focus().deleteRange({ from, to }).insertContent(resultText).run();
-            }
+            const target = action === "continue" ? to : { from, to };
+            editor.chain().focus().insertContentAt(target, result).run();
         } catch (error: unknown) {
-            if (error instanceof Error && error.name === "AbortError") {
-                // User aborted
-            } else {
-                console.error("Inline AI error:", error);
+            if (!abortController.signal.aborted) {
+                toast.error(t({ de: "KI-Generierung fehlgeschlagen.", en: "AI generation failed." }));
             }
         } finally {
             setIsAILoading(false);
             setAiAction(null);
             abortControllerRef.current = null;
         }
-    }, [editor, bookId, aiContext]);
+    }, [editor, bookId, aiContext, t]);
 
     // Abort inline AI
     const handleAbortAI = useCallback(() => {
@@ -640,23 +456,9 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
 
             const data = await response.json();
 
-            if (editor && data.url) {
-                editor.chain().focus().setImage({
-                    src: data.url,
-                    alt: "",
-                    title: imageSize,
-                } as { src: string; alt?: string; title?: string }).run();
-
-                // Apply size class after insertion
-                setTimeout(() => {
-                    const images = document.querySelectorAll('.ProseMirror img');
-                    const lastImage = images[images.length - 1] as HTMLImageElement;
-                    if (lastImage) {
-                        lastImage.className = `rounded-lg h-auto shadow-md ${getImageClass(imageSize)}`;
-                    }
-                }, 10);
+            if (typeof data.url !== "string" || !insertImage(editor, data.url, imageSize)) {
+                throw new Error(t({ de: "Bild konnte nicht eingefügt werden.", en: "Could not insert image." }));
             }
-
             setShowImageDialog(false);
             setImageUrl("");
         } catch (error) {
@@ -664,7 +466,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
         } finally {
             setIsUploading(false);
         }
-    }, [editor]);
+    }, [editor, imageSize, t]);
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -674,22 +476,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
     };
 
     const handleInsertImageUrl = () => {
-        if (editor && imageUrl.trim()) {
-            editor.chain().focus().setImage({
-                src: imageUrl.trim(),
-                alt: "",
-                title: imageSize,
-            } as { src: string; alt?: string; title?: string }).run();
-
-            // Apply size class after insertion
-            setTimeout(() => {
-                const images = document.querySelectorAll('.ProseMirror img');
-                const lastImage = images[images.length - 1] as HTMLImageElement;
-                if (lastImage) {
-                    lastImage.className = `rounded-lg h-auto shadow-md ${getImageClass(imageSize)}`;
-                }
-            }, 10);
-
+        if (insertImage(editor, imageUrl, imageSize)) {
             setShowImageDialog(false);
             setImageUrl("");
         }
@@ -698,7 +485,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
     // Sync external content changes
     useEffect(() => {
         if (editor && content !== editor.getHTML()) {
-            editor.commands.setContent(content);
+            // Loading an imported or legacy chapter must never trigger autosave.
+            editor.commands.setContent(content, { emitUpdate: false });
         }
     }, [content, editor]);
 
@@ -789,7 +577,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                 )}
 
                 {/* Floating Image Edit Toolbar */}
-                {selectedImage && imageToolbarPos && (
+                {imageToolbarPos && (
                     <div
                         className="image-edit-toolbar absolute z-50 bg-background border rounded-lg shadow-lg p-1 flex items-center gap-1"
                         style={{
@@ -801,7 +589,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => updateSelectedImageSize("large")}
+                            onClick={() => editImage("large")}
                             title="Groß"
                             className="h-8 px-2 text-xs"
                         >
@@ -812,7 +600,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => updateSelectedImageSize("medium")}
+                            onClick={() => editImage("medium")}
                             title="Mittel"
                             className="h-8 px-2 text-xs"
                         >
@@ -822,7 +610,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => updateSelectedImageSize("small")}
+                            onClick={() => editImage("small")}
                             title="Klein"
                             className="h-8 px-2 text-xs"
                         >
@@ -834,7 +622,7 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={deleteSelectedImage}
+                            onClick={() => editImage()}
                             title="Löschen"
                             className="h-8 px-2 text-xs text-destructive hover:text-destructive"
                         >
@@ -935,8 +723,8 @@ const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(
                                 {imageSize === "large"
                                     ? "Volle Breite, kein Textumfluss"
                                     : imageSize === "medium"
-                                        ? "50% Breite, Text fließt um das Bild"
-                                        : "25% Breite, Text fließt um das Bild"}
+                                        ? "45% Breite, Text fließt um das Bild"
+                                        : "30% Breite, Text fließt um das Bild"}
                             </p>
                         </div>
 

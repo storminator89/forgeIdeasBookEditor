@@ -1,15 +1,13 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const history = require("../src/lib/chapter-history.ts");
+const NativeDate = Date;
 const { webcrypto } = require("node:crypto");
 
 function setup({ unavailable = false, insecure = false } = {}) {
   const values = new Map();
-  let now = Date.now();
-  class Clock extends Date {
+  let now = NativeDate.now();
+  class Clock extends NativeDate {
     static now() {
       return now;
     }
@@ -18,7 +16,6 @@ function setup({ unavailable = false, insecure = false } = {}) {
     }
   }
   const context = {
-    exports: {},
     Date: Clock,
     crypto: insecure
       ? { getRandomValues: webcrypto.getRandomValues.bind(webcrypto) }
@@ -31,18 +28,11 @@ function setup({ unavailable = false, insecure = false } = {}) {
       },
     },
   };
-  const source = fs.readFileSync(
-    path.join(__dirname, "../src/lib/chapter-history.ts"),
-    "utf8",
-  );
-  vm.runInNewContext(
-    ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText,
-    context,
-  );
+  for (const [name, value] of Object.entries(context)) {
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+  }
   return {
-    ...context.exports,
+    ...history,
     values,
     advance: (ms) => {
       now += ms;

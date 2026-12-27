@@ -49,7 +49,7 @@ export default function AISettingsForm({
     const [apiKey, setApiKey] = useState("");
     const [model, setModel] = useState(initialSettings?.model || "gpt-4o-mini");
     const [temperature, setTemperature] = useState(
-        initialSettings?.temperature || 0.7
+        initialSettings?.temperature ?? 0.7
     );
     const [maxTokens, setMaxTokens] = useState(
         initialSettings?.maxTokens || 4096

@@ -10,6 +10,8 @@
 
 ### Schnellstart
 
+Lege beim ersten Start einmalig `ENCRYPTION_KEY` mit 64 Hex-Zeichen in der `.env` im Projektverzeichnis ab. Erzeuge den Wert mit `openssl rand -hex 32`. Behalte bei Updates den bisherigen Schlüssel, damit sich die gespeicherten KI-Zugangsdaten weiterhin lesen lassen.
+
 ```bash
 docker compose up -d
 ```
@@ -33,17 +35,6 @@ docker compose build
 | `NODE_ENV` | Nein | Umgebung | `production` |
 | `PORT` | Nein | Server-Port | `3000` |
 | `HOSTNAME` | Nein | Interne Bind-Adresse im Container; nicht die Host-Portfreigabe | `0.0.0.0` |
-
-**Key generieren:**
-```bash
-openssl rand -hex 32
-```
-
-In `.env`-Datei speichern oder als Umgebungsvariable setzen:
-```bash
-export ENCRYPTION_KEY=$(openssl rand -hex 32)
-docker compose up -d
-```
 
 ### Persistente Daten
 
@@ -74,12 +65,15 @@ docker compose exec web sh
 
 ### Sicherung (Backup)
 
-```bash
-# Datenbank sichern
-docker compose exec web cat /app/data/dev.db > backup.db
+Sichere den Schlüssel separat. Der folgende Ablauf stoppt die App kurz für eine konsistente Kopie.
 
-# Uploads sichern
-docker run --rm -v forgeIdeasBookEditor_app-uploads:/data -v $(pwd):/backup alpine tar czf /backup/uploads-backup.tar.gz -C /data .
+```bash
+backup="backup-$(date +%Y%m%d-%H%M%S)"
+mkdir -m 700 "$backup"
+docker compose stop web
+docker compose cp web:/app/data "$backup/data"
+docker compose cp web:/app/public/uploads "$backup/uploads"
+docker compose start web
 ```
 
 ### Fehlerbehebung
@@ -89,12 +83,9 @@ docker run --rm -v forgeIdeasBookEditor_app-uploads:/data -v $(pwd):/backup alpi
 docker compose logs web
 ```
 
-**Datenbank zurücksetzen:**
-```bash
-docker compose down
-docker volume rm forgeIdeasBookEditor_app-data
-docker compose up -d
-```
+**Datenbank prüfen**
+
+`docker compose ps` zeigt den Gesundheitsstatus. `/api/health` prüft den Datenbankzugriff. Eine vorhandene Datenbank wird beim Start nicht ersetzt.
 
 ---
 
@@ -103,6 +94,8 @@ docker compose up -d
 ## English
 
 ### Quick Start
+
+Before the first start, generate a 64-digit hex value with `openssl rand -hex 32` and save it as `ENCRYPTION_KEY` in the project root `.env`. Keep the same key across updates to retain access to saved provider credentials.
 
 ```bash
 docker compose up -d
@@ -127,17 +120,6 @@ docker compose build
 | `NODE_ENV` | No | Environment mode | `production` |
 | `PORT` | No | Server port | `3000` |
 | `HOSTNAME` | No | Listener inside the container, not the host port-publishing address | `0.0.0.0` |
-
-**Generate key:**
-```bash
-openssl rand -hex 32
-```
-
-Store in `.env` file or set as environment variable:
-```bash
-export ENCRYPTION_KEY=$(openssl rand -hex 32)
-docker compose up -d
-```
 
 ### Persistent Data
 
@@ -168,12 +150,15 @@ docker compose exec web sh
 
 ### Backup
 
-```bash
-# Backup database
-docker compose exec web cat /app/data/dev.db > backup.db
+Back up the key separately. Stop the app briefly to make a consistent copy.
 
-# Backup uploads
-docker run --rm -v forgeIdeasBookEditor_app-uploads:/data -v $(pwd):/backup alpine tar czf /backup/uploads-backup.tar.gz -C /data .
+```bash
+backup="backup-$(date +%Y%m%d-%H%M%S)"
+mkdir -m 700 "$backup"
+docker compose stop web
+docker compose cp web:/app/data "$backup/data"
+docker compose cp web:/app/public/uploads "$backup/uploads"
+docker compose start web
 ```
 
 ### Troubleshooting
@@ -183,9 +168,6 @@ docker run --rm -v forgeIdeasBookEditor_app-uploads:/data -v $(pwd):/backup alpi
 docker compose logs web
 ```
 
-**Reset database:**
-```bash
-docker compose down
-docker volume rm forgeIdeasBookEditor_app-data
-docker compose up -d
-```
+**Check database access**
+
+Use `docker compose ps` to see the health status. `/api/health` checks database access. Startup preserves the existing database.

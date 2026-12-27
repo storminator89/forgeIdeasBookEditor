@@ -4,6 +4,7 @@ import { defineConfig, env } from "prisma/config";
 
 dotenv.config({
   path: "../../apps/web/.env",
+  quiet: true,
 });
 
 export default defineConfig({

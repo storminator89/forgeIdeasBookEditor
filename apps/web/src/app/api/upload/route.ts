@@ -1,59 +1,26 @@
-import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
-import { existsSync } from "fs";
+import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { ApiError, respond } from "@/lib/server/api";
+import { images, imageExtension, uploadsDir } from "@/lib/server/uploads";
 
-// POST - Upload a file
-export async function POST(request: NextRequest) {
-    try {
-        const formData = await request.formData();
-        const file = formData.get("file") as File | null;
-
-        if (!file) {
-            return NextResponse.json(
-                { error: "No file provided" },
-                { status: 400 }
-            );
-        }
-
-        // Validate file type
-        const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
-        if (!allowedTypes.includes(file.type)) {
-            return NextResponse.json(
-                { error: "Invalid file type. Only images are allowed." },
-                { status: 400 }
-            );
-        }
-
-        // No file size limit - allow large cover images
-
-        // Create uploads directory if it doesn't exist
-        const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "public", "uploads");
-        if (!existsSync(uploadsDir)) {
-            await mkdir(uploadsDir, { recursive: true });
-        }
-
-        // Generate unique filename
-        const ext = path.extname(file.name) || ".jpg";
-        const filename = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}${ext}`;
-        const filepath = path.join(uploadsDir, filename);
-
-        // Write file
-        const bytes = await file.arrayBuffer();
-        const buffer = Buffer.from(bytes);
-        await writeFile(filepath, buffer);
-
-        // Return the URL. We always serve uploads via the dedicated API
-        // route so that the desktop build (where the files live outside
-        // the web app's public/ directory) can stream them too.
-        const url = `/api/uploads/${filename}`;
-
-        return NextResponse.json({ url, filename });
-    } catch (error) {
-        console.error("Upload error:", error);
-        return NextResponse.json(
-            { error: "Failed to upload file" },
-            { status: 500 }
-        );
-    }
+export async function POST(request: Request) {
+  return respond(async () => {
+    const form = await request.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof File)) throw new ApiError(400, "No file provided");
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const ext = imageExtension(bytes);
+    if (!ext || images[ext] !== file.type)
+      throw new ApiError(400, "Invalid image type");
+    const dir = uploadsDir();
+    const filename = randomUUID() + ext;
+    await mkdir(/* turbopackIgnore: true */ dir, { recursive: true });
+    await writeFile(
+      /* turbopackIgnore: true */ path.join(dir, filename),
+      bytes,
+      { flag: "wx" },
+    );
+    return { url: `/api/uploads/${filename}`, filename };
+  });
 }

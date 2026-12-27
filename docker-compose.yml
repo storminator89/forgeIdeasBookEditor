@@ -8,14 +8,13 @@ services:
     environment:
       - DATABASE_URL=file:/app/data/dev.db
       - NODE_ENV=production
-      - CORS_ORIGIN=http://localhost:3002
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY muss gesetzt sein (openssl rand -hex 32)}
     volumes:
       - app-data:/app/data
       - app-uploads:/app/public/uploads
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3

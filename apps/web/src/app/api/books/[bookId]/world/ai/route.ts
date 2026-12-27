@@ -1,8 +1,7 @@
-import { providerChatUrl } from "@/lib/provider-settings";
+import { completeChat } from "@/lib/server/chat";
 import prisma from "@bucherstellung/db";
 import { NextRequest, NextResponse } from "next/server";
 import { buildGenreInstructions } from "@/lib/ai/genre-prompts";
-import { decryptIfNeeded } from "@/lib/crypto";
 
 type RouteContext = {
     params: Promise<{ bookId: string }>;
@@ -103,7 +102,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
         const aiSettings = {
             apiEndpoint: settings.apiEndpoint,
-            apiKey: decryptIfNeeded(settings.apiKey) ?? "",
+            apiKey: settings.apiKey,
             model: settings.model,
         };
 
@@ -176,7 +175,7 @@ Antworte NUR mit einem JSON-Objekt:
 }`;
 
     const userPrompt = `Anweisung: "${prompt}"\nVerbessere das Element entsprechend der Anweisung.`;
-    const response = await callAI(settings, systemPrompt, userPrompt);
+    const response = await completeChat(settings, systemPrompt, userPrompt, 2048);
     const parsed = extractJSON(response);
 
     if (parsed) return { worldElement: parsed as unknown as WorldElementData };
@@ -211,27 +210,9 @@ Antworte NUR mit einem JSON-Objekt:
 }`;
 
     const userPrompt = `Anweisung: "${prompt}"\nErstelle ein neues Element.`;
-    const response = await callAI(settings, systemPrompt, userPrompt);
+    const response = await completeChat(settings, systemPrompt, userPrompt, 2048);
     const parsed = extractJSON(response);
 
     if (parsed) return { worldElement: parsed as unknown as WorldElementData };
     throw new Error("Kein gültiges JSON gefunden.");
-}
-
-async function callAI(settings: { apiEndpoint: string; apiKey: string; model: string }, systemPrompt: string, userPrompt: string): Promise<string> {
-    const response = await fetch(providerChatUrl(settings.apiEndpoint), {
-        redirect: "error",
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${decryptIfNeeded(settings.apiKey)}` },
-        body: JSON.stringify({
-            model: settings.model,
-            messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }],
-            temperature: 0.8,
-            max_tokens: 2048,
-        }),
-    });
-
-    if (!response.ok) throw new Error("KI-API Fehler");
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content || "";
 }
