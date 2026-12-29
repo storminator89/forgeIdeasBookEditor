@@ -1,4 +1,5 @@
-import { publicSettings } from "@/lib/provider-settings";
+import { ensureStudioTables, voiceFields } from "@/lib/server/studio-schema";
+import { publicBookSettings } from "@/lib/server/settings";
 import { notFound } from "next/navigation";
 import prisma from "@bucherstellung/db";
 
@@ -6,10 +7,12 @@ import BookEditorLayout from "@/components/editor/BookEditorLayout";
 
 type PageProps = {
     params: Promise<{ bookId: string }>;
+    searchParams: Promise<{ tab?: string | string[] }>;
 };
 
-export default async function BookEditorPage({ params }: PageProps) {
-    const { bookId } = await params;
+export default async function BookEditorPage({ params, searchParams }: PageProps) {
+    const [{ bookId }, { tab }] = await Promise.all([params, searchParams]);
+    await ensureStudioTables();
 
     const book = await prisma.book.findUnique({
         where: { id: bookId },
@@ -22,6 +25,7 @@ export default async function BookEditorPage({ params }: PageProps) {
                     orderIndex: true,
                     status: true,
                     wordCount: true,
+                    summary: true,
                 },
             },
             characters: {
@@ -30,6 +34,17 @@ export default async function BookEditorPage({ params }: PageProps) {
                     id: true,
                     name: true,
                     role: true,
+                    voiceProfile: voiceFields,
+                    relationsFrom: {
+                        select: {
+                            id: true,
+                            relationType: true,
+                            description: true,
+                            relatedCharacter: {
+                                select: { id: true, name: true, role: true, imageUrl: true },
+                            },
+                        },
+                    },
                     description: true,
                     personality: true,
                     backstory: true,
@@ -68,5 +83,14 @@ export default async function BookEditorPage({ params }: PageProps) {
         notFound();
     }
 
-    return <BookEditorLayout key={book.id} book={{ ...book, aiSettings: book.aiSettings && publicSettings(book.aiSettings) }} />;
+    return (
+        <BookEditorLayout
+            key={book.id}
+            initialTab={Array.isArray(tab) ? tab[0] : tab}
+            book={{
+                ...book,
+                aiSettings: await publicBookSettings(book.id, book.aiSettings),
+            }}
+        />
+    );
 }

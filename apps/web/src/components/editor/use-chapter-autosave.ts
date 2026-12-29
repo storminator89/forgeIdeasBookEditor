@@ -59,16 +59,29 @@ export function useChapterAutosave({
   const savedSnapshotRef = useRef(initialSnapshot.current);
   const lastWordCount = useRef(initialWordCount);
   const key = `forge-draft:${bookId}:${chapterId}`;
-  const isDirty = snapshot !== savedSnapshot;
+  // Preserve a boundary on each explicit AI acceptance or restore. Without
+  // this queue a quick keystroke (or undo) during the debounce would attribute
+  // a whole combined change to the wrong author.
+  type Pending = { snapshot: string; origin: "manual" | "ai" | "restore" };
+  const boundaries = useRef<Pending[]>([]);
+  const isDirty = snapshot !== savedSnapshot || boundaries.current.length > 0;
+  const recordBoundary = useCallback((draft: ChapterDraft, origin: "ai" | "restore") => {
+    const previous = latestSnapshot.current;
+    const next = JSON.stringify(draft);
+    if (next === previous) return;
+    const queue = boundaries.current;
+    if (previous !== (queue.at(-1)?.snapshot ?? savedSnapshotRef.current)) {
+      queue.push({ snapshot: previous, origin: "manual" });
+    }
+    queue.push({ snapshot: next, origin });
+    latestSnapshot.current = next;
+  }, []);
   useEffect(() => {
     try {
       const stored = localStorage.getItem(key);
       const value: unknown = JSON.parse(stored || "null");
       if (isDraft(value)) ownDraft.current = stored;
-      if (
-        isDraft(value) &&
-        JSON.stringify(value.payload) !== initialSnapshot.current
-      )
+      if (isDraft(value) && JSON.stringify(value.payload) !== initialSnapshot.current)
         setRecovery(value);
       localStorage.setItem(
         `forge-last-chapter:${bookId}`,
@@ -92,10 +105,7 @@ export function useChapterAutosave({
         setLocalDraftAvailable(true);
       } else {
         // Another tab may already have written a newer recovery draft.
-        if (
-          ownDraft.current &&
-          localStorage.getItem(key) === ownDraft.current
-        ) {
+        if (ownDraft.current && localStorage.getItem(key) === ownDraft.current) {
           localStorage.removeItem(key);
         }
         ownDraft.current = null;
@@ -112,30 +122,33 @@ export function useChapterAutosave({
     // Explicit saves and chapter navigation wait for an existing request, then
     // drain any edits made while it was running rather than dropping them.
     if (inFlight.current && !(await inFlight.current)) return false;
-    while (latestSnapshot.current !== savedSnapshotRef.current) {
+    while (boundaries.current.length || latestSnapshot.current !== savedSnapshotRef.current) {
       if (inFlight.current) {
         if (!(await inFlight.current)) return false;
         continue;
       }
-      const submitted = latestSnapshot.current;
+      const boundary = boundaries.current[0];
+      const submitted = boundary?.snapshot ?? latestSnapshot.current;
+      if (boundary && submitted === savedSnapshotRef.current) {
+        boundaries.current.shift();
+        continue;
+      }
       const previous = savedSnapshotRef.current;
       setIsSaving(true);
       const request = (async () => {
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 15_000);
         try {
-          const response = await fetch(
-            `/api/books/${bookId}/chapters/${chapterId}`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "X-Chapter-Version": version.current,
-              },
-              body: submitted,
-              signal: controller.signal,
+          const response = await fetch(`/api/books/${bookId}/chapters/${chapterId}`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Chapter-Version": version.current,
+              "X-Draft-Origin": boundary?.origin ?? "manual",
             },
-          );
+            body: submitted,
+            signal: controller.signal,
+          });
           if (response.status === 409) setConflict(true);
           if (!response.ok) throw new Error("Save failed");
           const saved = await response.json();
@@ -150,12 +163,10 @@ export function useChapterAutosave({
             checkpointChapter(bookId, chapterId, previousDraft, "automatic");
           }
           if (Number.isFinite(saved.wordCount)) {
-            recordWritingProgress(
-              bookId,
-              saved.wordCount - lastWordCount.current,
-            );
+            recordWritingProgress(bookId, saved.wordCount - lastWordCount.current);
             lastWordCount.current = saved.wordCount;
           }
+          if (boundary) boundaries.current.shift();
           savedSnapshotRef.current = submitted;
           setSavedSnapshot(submitted);
           setLastSaved(new Date());
@@ -177,9 +188,12 @@ export function useChapterAutosave({
   }, [bookId, chapterId, recovery, ready]);
   useEffect(() => {
     if (!ready || recovery || !isDirty) return;
-    const timer = window.setTimeout(() => {
-      void saveChapter();
-    }, 1500);
+    const timer = window.setTimeout(
+      () => {
+        void saveChapter();
+      },
+      boundaries.current.length ? 0 : 1500,
+    );
     return () => window.clearTimeout(timer);
   }, [snapshot, isDirty, ready, recovery, saveChapter, savedSnapshot]);
   useEffect(() => {
@@ -209,6 +223,7 @@ export function useChapterAutosave({
   }, [isDirty, recovery, saveChapter]);
   const restoreDraft = () => {
     if (recovery) {
+      recordBoundary(recovery.payload, "restore");
       onRestore(recovery.payload);
       setRecovery(null);
     }
@@ -218,6 +233,7 @@ export function useChapterAutosave({
   };
   return {
     saveChapter,
+    recordBoundary,
     isSaving,
     isDirty,
     saveError,

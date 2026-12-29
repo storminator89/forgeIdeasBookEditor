@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Clock3, Heart, LibraryBig, Settings2 } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
+import MediaStudio from "./MediaStudio";
 import LanguageToggle from "@/components/language-toggle";
 import { ModeToggle } from "./mode-toggle";
 
@@ -42,11 +43,7 @@ export default function Header() {
       </a>
       <header className="studio-header">
         <div className="studio-masthead">
-          <Link
-            href="/books"
-            className="studio-brand"
-            aria-label="Forge Studio"
-          >
+          <Link href="/books" className="studio-brand" aria-label="Forge Studio">
             <svg
               width="37"
               height="37"
@@ -73,9 +70,7 @@ export default function Header() {
                 href={href}
                 aria-label={label}
                 title={label}
-                aria-current={
-                  pathname === "/books" && filter === id ? "page" : undefined
-                }
+                aria-current={pathname === "/books" && filter === id ? "page" : undefined}
               >
                 <Icon size={17} />
                 <span>{label}</span>
@@ -83,6 +78,17 @@ export default function Header() {
             ))}
           </nav>
           <div className="header-actions">
+            {pathname === "/books" && (
+              <MediaStudio
+                compact
+                label={t({ de: "Persönliche Mediathek", en: "Personal media library" })}
+                context={() => ({
+                  area: "idea",
+                  text: "",
+                  title: t({ de: "Freier Entwurf", en: "Free draft" }),
+                })}
+              />
+            )}
             <LanguageToggle />
             <ModeToggle />
             <Link

@@ -112,6 +112,17 @@ test("Unicode changes use UTF-16 offsets and preserve combining marks", () => {
   }
 });
 
+test("appended sentences keep both the original and the new full stop with their author", () => {
+  const first = "Bei Ebbe.";
+  const next = first + " Im Regen.";
+  assert.deepEqual(textDifferences(first, next), [
+    { from: first.length, to: next.length, replacement: "" },
+  ]);
+  assert.deepEqual(textDifferences(next, first), [
+    { from: first.length, to: first.length, replacement: " Im Regen." },
+  ]);
+});
+
 test("identical inputs remain unchanged and produce no changes", () => {
   const input = doc(paragraph("Gleich"), paragraph(""));
   assert.deepEqual(replay(input, structuredClone(input)), []);

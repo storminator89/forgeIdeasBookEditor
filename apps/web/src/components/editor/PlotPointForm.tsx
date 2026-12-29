@@ -1,4 +1,7 @@
 "use client";
+import { draftHeaders } from "@/lib/draft-history";
+import RefineDraft from "./RefineDraft";
+import MediaStudio from "@/components/MediaStudio";
 
 import { useState, useMemo } from "react";
 import { Loader2, Save, X } from "lucide-react";
@@ -14,7 +17,6 @@ import {
     Card,
     CardContent,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
@@ -29,19 +31,18 @@ type PlotPoint = {
 type PlotPointInput = Omit<PlotPoint, "id" | "orderIndex">;
 
 interface PlotPointFormProps {
+    initialDescription?: string;
     bookId: string;
     plotPoint?: PlotPoint;
     onSave?: (plotPoint: PlotPoint) => void;
     onCancel?: () => void;
 }
 
-export default function PlotPointForm({
-    bookId,
-    plotPoint,
-    onSave,
-    onCancel,
-}: PlotPointFormProps) {
+export default function PlotPointForm({ initialDescription, bookId, plotPoint, onSave, onCancel }: PlotPointFormProps) {
     const { t } = useI18n();
+    const [proposal, setProposal] = useState<object>(
+        initialDescription ? { description: initialDescription } : {},
+    );
     const isEditing = !!plotPoint;
 
     const plotTypes = useMemo(
@@ -73,18 +74,14 @@ export default function PlotPointForm({
     );
 
     const [title, setTitle] = useState(plotPoint?.title || "");
-    const [description, setDescription] = useState(
-        plotPoint?.description || "",
-    );
+    const [description, setDescription] = useState(plotPoint?.description || initialDescription || "");
     const [type, setType] = useState(plotPoint?.type || "event");
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const handleSave = async () => {
         if (!title.trim()) {
-            setError(
-                t({ de: "Titel ist erforderlich", en: "Title is required" }),
-            );
+            setError(t({ de: "Titel ist erforderlich", en: "Title is required" }));
             return;
         }
 
@@ -98,29 +95,23 @@ export default function PlotPointForm({
                 type,
             };
 
-            const url = isEditing
-                ? `/api/books/${bookId}/plot/${plotPoint.id}`
-                : `/api/books/${bookId}/plot`;
+            const url = isEditing ? `/api/books/${bookId}/plot/${plotPoint.id}` : `/api/books/${bookId}/plot`;
 
             const response = await fetch(url, {
                 method: isEditing ? "PATCH" : "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: draftHeaders(proposal, body),
                 body: JSON.stringify(body),
             });
 
             if (!response.ok) {
-                throw new Error(
-                    t({ de: "Fehler beim Speichern", en: "Failed to save" }),
-                );
+                throw new Error(t({ de: "Fehler beim Speichern", en: "Failed to save" }));
             }
 
             const savedPlotPoint = await response.json();
             onSave?.(savedPlotPoint);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
+                err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
             );
         } finally {
             setIsSaving(false);
@@ -154,7 +145,6 @@ export default function PlotPointForm({
                                               en: "New plot point",
                                           })}
                                 </DialogTitle>
-
                             </div>
                             <Button
                                 variant="ghost"
@@ -168,6 +158,30 @@ export default function PlotPointForm({
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                        <MediaStudio
+                            bookId={bookId}
+                            context={() => ({
+                                area: "plot",
+                                source: plotPoint?.id,
+                                title,
+                                text: description || title,
+                                description: [plotTypes.find((p) => p.value === type)?.label, description]
+                                    .filter(Boolean)
+                                    .join("\n"),
+                            })}
+                        />
+                        <RefineDraft
+                            bookId={bookId}
+                            kind="plotPoint"
+                            id={plotPoint?.id}
+                            current={{ title, description, type }}
+                            apply={(patch) => {
+                                setProposal((prev) => ({ ...prev, ...patch }));
+                                if (patch.title !== undefined) setTitle(patch.title);
+                                if (patch.description !== undefined) setDescription(patch.description);
+                                if (patch.type !== undefined) setType(patch.type);
+                            }}
+                        />
                         {/* Title */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium">
@@ -185,19 +199,15 @@ export default function PlotPointForm({
 
                         {/* Type */}
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">
-                                {t({ de: "Typ", en: "Type" })}
-                            </label>
+                            <label className="text-sm font-medium">{t({ de: "Typ", en: "Type" })}</label>
                             <select
+                                aria-label={t({ de: "Typ", en: "Type" })}
                                 value={type}
                                 onChange={(e) => setType(e.target.value)}
                                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
                             >
                                 {plotTypes.map((plotType) => (
-                                    <option
-                                        key={plotType.value}
-                                        value={plotType.value}
-                                    >
+                                    <option key={plotType.value} value={plotType.value}>
                                         {plotType.label}
                                     </option>
                                 ))}

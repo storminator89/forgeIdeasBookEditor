@@ -1,6 +1,9 @@
+import { linkPersonalAssets } from "@/lib/server/media";
+import { z } from "zod";
+import { createProject, creditOf } from "@/lib/server/draft-journal";
+import { publicBookSettings } from "@/lib/server/settings";
 import { readBody, respond } from "@/lib/server/api";
 import { bookInput } from "@/lib/server/book-input";
-import { publicSettings } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import type { NextRequest } from "next/server";
 
@@ -34,14 +37,21 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   return respond(async () => {
-    const input = await readBody(request, bookInput);
-    const book = await prisma.book.create({
-      data: { ...input, aiSettings: { create: {} } },
-      include: { aiSettings: true },
+    const { assetIds, ...input } = await readBody(
+      request,
+      bookInput.extend({ assetIds: z.array(z.string().max(128)).max(100).optional() }),
+    );
+    const book = await createProject(creditOf(request), async (tx) => {
+      const created = await tx.book.create({
+        data: { ...input, aiSettings: { create: {} } },
+        include: { aiSettings: true },
+      });
+      await linkPersonalAssets(tx, created.id, [input.coverUrl], assetIds);
+      return created;
     });
     return {
       ...book,
-      aiSettings: book.aiSettings && publicSettings(book.aiSettings),
+      aiSettings: await publicBookSettings(book.id, book.aiSettings),
     };
   }, 201);
 }

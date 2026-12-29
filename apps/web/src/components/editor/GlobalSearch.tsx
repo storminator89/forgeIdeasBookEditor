@@ -13,7 +13,6 @@ import {
     Globe,
     Loader2,
     ChevronRight,
-    Command,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
@@ -421,7 +420,8 @@ export default function GlobalSearch({
         <>
             {/* Trigger Button */}
             <button
-                aria-label={t({ de: "Buch durchsuchen", en: "Search book" })}
+                title={t({ de: "Im Buch suchen", en: "Search this book" })}
+                aria-keyshortcuts="Control+K Meta+K"
                 onClick={() => setIsOpen(true)}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-lg border border-transparent hover:border-border transition-all"
             >
@@ -430,7 +430,7 @@ export default function GlobalSearch({
                     {t({ de: "Suchen...", en: "Search..." })}
                 </span>
                 <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-xs font-mono bg-muted rounded border">
-                    <Command className="h-3 w-3" />K
+                    {mounted && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : t({ de: "Strg", en: "Ctrl" })} K
                 </kbd>
             </button>
 

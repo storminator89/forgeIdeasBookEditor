@@ -1,6 +1,8 @@
+import { editBook, originOf } from "@/lib/server/draft-journal";
+import { forgetRepository } from "@/lib/server/draft-git";
+import { publicBookSettings } from "@/lib/server/settings";
 import { readBody, respond } from "@/lib/server/api";
 import { bookInput } from "@/lib/server/book-input";
-import { publicSettings } from "@/lib/provider-settings";
 import prisma from "@bucherstellung/db";
 import type { NextRequest } from "next/server";
 
@@ -68,7 +70,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 
     return {
       ...book,
-      aiSettings: book.aiSettings && publicSettings(book.aiSettings),
+      aiSettings: await publicBookSettings(book.id, book.aiSettings),
     };
   });
 }
@@ -77,7 +79,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId } = await params;
     const data = await readBody(request, bookInput.partial());
-    return prisma.book.update({ where: { id: bookId }, data });
+    return editBook(bookId, (tx) => tx.book.update({ where: { id: bookId }, data }), {
+      origin: originOf(request),
+    });
   });
 }
 
@@ -85,6 +89,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId } = await params;
     await prisma.book.delete({ where: { id: bookId } });
+    await forgetRepository(bookId);
     return { success: true };
   });
 }

@@ -20,6 +20,7 @@ import { motion } from "framer-motion";
 
 import ContinueWriting from "@/components/editor/ContinueWriting";
 import WritingGoals from "@/components/editor/WritingGoals";
+import { coverEdition } from "@/lib/library";
 import { BookCover } from "@/components/book-cover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +72,7 @@ type Book = {
 };
 
 interface OverviewTabProps {
+    children?: React.ReactNode;
     book: Book;
     setBook: React.Dispatch<React.SetStateAction<Book>>;
     setActiveTab: (tab: any) => void;
@@ -79,6 +81,7 @@ interface OverviewTabProps {
 }
 
 export default function OverviewTab({
+    children,
     book,
     setBook,
     setActiveTab,
@@ -221,6 +224,19 @@ export default function OverviewTab({
             return;
         }
 
+        if (
+            !confirm(
+                t(
+                    {
+                        de: "Für bis zu {{count}} leere Kapitel kostenpflichtige KI-Entwürfe erzeugen und als neue Versionen speichern?",
+                        en: "Generate and save billable AI drafts for up to {{count}} empty chapters as new versions?",
+                    },
+                    { count: emptyChapters.length },
+                ),
+            )
+        )
+            return;
+        let completed = 0;
         setIsGeneratingAll(true);
         setGenerationProgress(0);
         setGenerationTotal(emptyChapters.length);
@@ -230,6 +246,13 @@ export default function OverviewTab({
                 const chapter = emptyChapters[i];
                 setGenerationProgress(i + 1);
 
+                const chapterUrl = "/api/books/" + book.id + "/chapters/" + chapter.id;
+                const current = await fetch(chapterUrl);
+                if (!current.ok) continue;
+                const original = await current.json();
+                // Do not overwrite image-only chapters, markup or work in another tab.
+                if (original.content.trim() && !/^<p>(?:<br\s*\/?>)?<\/p>$/.test(original.content.trim()))
+                    continue;
                 // Generate content for this chapter
                 const generateResponse = await fetch(
                     `/api/books/${book.id}/ai/generate`,
@@ -263,11 +286,17 @@ export default function OverviewTab({
                 }
 
                 // Save the generated content
-                await fetch(`/api/books/${book.id}/chapters/${chapter.id}`, {
+                const written = await fetch(chapterUrl, {
                     method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ content }),
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Chapter-Version": original.updatedAt,
+                        "X-Draft-Origin": "ai",
+                    },
+                    body: JSON.stringify({ content, status: "in_progress" }),
                 });
+                if (!written.ok) continue;
+                completed++;
 
                 // Update local state with new word count
                 const wordCount = content
@@ -287,10 +316,10 @@ export default function OverviewTab({
             alert(
                 t(
                     {
-                        de: "{{count}} Kapitel erfolgreich generiert!",
-                        en: "{{count}} chapters generated successfully!",
+                        de: "{{count}} von {{total}} Kapiteln generiert. Bereits bearbeitete Kapitel und fehlgeschlagene Anfragen wurden übersprungen.",
+                        en: "Generated {{count}} of {{total}} chapters. Skipped edited chapters and failed requests.",
                     },
-                    { count: emptyChapters.length },
+                    { count: completed, total: emptyChapters.length },
                 ),
             );
         } catch (error) {
@@ -316,13 +345,19 @@ export default function OverviewTab({
             tab: "chapters",
         },
         {
-            label: t({ de: "Charaktere", en: "Characters" }),
+            label:
+                book.characters.length === 1
+                    ? t({ de: "Charakter", en: "Character" })
+                    : t({ de: "Charaktere", en: "Characters" }),
             value: book.characters.length,
             icon: Users,
             tab: "characters",
         },
         {
-            label: t({ de: "Handlungspunkte", en: "Plot points" }),
+            label:
+                book.plotPoints.length === 1
+                    ? t({ de: "Handlungspunkt", en: "Plot point" })
+                    : t({ de: "Handlungspunkte", en: "Plot points" }),
             value: book.plotPoints.length,
             icon: Map,
             tab: "plot",
@@ -351,7 +386,11 @@ export default function OverviewTab({
     return (
         <div className="space-y-5">
             <section className="project-profile">
-                <div className="project-intro">
+                <div
+                    className="project-intro"
+                    data-reading={!isEditingBook}
+                    data-edition={coverEdition(book.title, book.genre)}
+                >
                     <motion.div
                         whileHover={{
                             y: -6,
@@ -420,9 +459,7 @@ export default function OverviewTab({
                                     <div className="space-y-3 max-w-xl animate-in fade-in slide-in-from-top-2">
                                         <Input
                                             value={editTitle}
-                                            onChange={(e) =>
-                                                setEditTitle(e.target.value)
-                                            }
+                                            onChange={(e) => setEditTitle(e.target.value)}
                                             placeholder={t({
                                                 de: "Buchtitel",
                                                 en: "Book title",
@@ -431,9 +468,7 @@ export default function OverviewTab({
                                         />
                                         <Input
                                             value={editAuthor}
-                                            onChange={(e) =>
-                                                setEditAuthor(e.target.value)
-                                            }
+                                            onChange={(e) => setEditAuthor(e.target.value)}
                                             placeholder={t({
                                                 de: "Autor (optional)",
                                                 en: "Author (optional)",
@@ -442,11 +477,7 @@ export default function OverviewTab({
                                         />
                                         <textarea
                                             value={editDescription}
-                                            onChange={(e) =>
-                                                setEditDescription(
-                                                    e.target.value,
-                                                )
-                                            }
+                                            onChange={(e) => setEditDescription(e.target.value)}
                                             placeholder={t({
                                                 de: "Beschreibung (optional)",
                                                 en: "Description (optional)",
@@ -458,10 +489,7 @@ export default function OverviewTab({
                                             <Button
                                                 size="sm"
                                                 onClick={handleSaveBookDetails}
-                                                disabled={
-                                                    isSavingBook ||
-                                                    !editTitle.trim()
-                                                }
+                                                disabled={isSavingBook || !editTitle.trim()}
                                                 className="rounded-lg h-8 text-[11px] font-sans uppercase tracking-wider bg-primary text-primary-foreground"
                                             >
                                                 {isSavingBook ? (
@@ -503,17 +531,14 @@ export default function OverviewTab({
                                                     de: "Buchdetails bearbeiten",
                                                     en: "Edit book details",
                                                 })}
-                                                onClick={() =>
-                                                    setIsEditingBook(true)
-                                                }
+                                                onClick={() => setIsEditingBook(true)}
                                             >
                                                 <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                                             </Button>
                                         </div>
                                         {book.author && (
                                             <div className="text-sm text-primary font-medium mb-3">
-                                                {t({ de: "von", en: "by" })}{" "}
-                                                {book.author}
+                                                {t({ de: "von", en: "by" })} {book.author}
                                             </div>
                                         )}
                                         {book.description && (
@@ -558,19 +583,15 @@ export default function OverviewTab({
                                     onChange={async (e) => {
                                         const hideCoverText = e.target.checked;
                                         try {
-                                            const response = await fetch(
-                                                `/api/books/${book.id}`,
-                                                {
-                                                    method: "PATCH",
-                                                    headers: {
-                                                        "Content-Type":
-                                                            "application/json",
-                                                    },
-                                                    body: JSON.stringify({
-                                                        hideCoverText,
-                                                    }),
+                                            const response = await fetch(`/api/books/${book.id}`, {
+                                                method: "PATCH",
+                                                headers: {
+                                                    "Content-Type": "application/json",
                                                 },
-                                            );
+                                                body: JSON.stringify({
+                                                    hideCoverText,
+                                                }),
+                                            });
                                             if (response.ok) {
                                                 setBook((prev) => ({
                                                     ...prev,
@@ -578,10 +599,7 @@ export default function OverviewTab({
                                                 }));
                                             }
                                         } catch (error) {
-                                            console.error(
-                                                "Error updating hideCoverText:",
-                                                error,
-                                            );
+                                            console.error("Error updating hideCoverText:", error);
                                         }
                                     }}
                                     className="h-3.5 w-3.5 rounded border-border/40 focus:ring-primary/45"
@@ -610,6 +628,8 @@ export default function OverviewTab({
                     ))}
                 </div>
             </section>
+
+            {!isEditingBook && children}
 
             <WritingGoals bookId={book.id} currentWords={totalWords} />
 
@@ -675,8 +695,7 @@ export default function OverviewTab({
                                                       en: "Generating chapter {{current}} of {{total}}...",
                                                   },
                                                   {
-                                                      current:
-                                                          generationProgress,
+                                                      current: generationProgress,
                                                       total: generationTotal,
                                                   },
                                               )
@@ -685,16 +704,13 @@ export default function OverviewTab({
                                 </div>
                                 <Button
                                     onClick={handleGenerateAllChapters}
-                                    disabled={
-                                        isGeneratingAll || pendingChapters === 0
-                                    }
+                                    disabled={isGeneratingAll || pendingChapters === 0}
                                     className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/10 rounded-xl h-10 px-4 text-xs font-sans font-bold uppercase tracking-wider cursor-pointer"
                                 >
                                     {isGeneratingAll ? (
                                         <>
                                             <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                                            {generationProgress}/
-                                            {generationTotal}
+                                            {generationProgress}/{generationTotal}
                                         </>
                                     ) : (
                                         <>
@@ -725,13 +741,13 @@ export default function OverviewTab({
             {/* Consistency Check */}
             <div className="relative overflow-hidden rounded-2xl border border-border/40 bg-card/35 backdrop-blur-md shadow-md  p-1">
                 <ConsistencyCheckPanel
+                    chapters={book.chapters}
+                    connected={!!book.aiSettings?.apiKey}
                     bookId={book.id}
                     onNavigateToChapter={(chapterIndex) => {
                         const chapter = book.chapters[chapterIndex];
                         if (chapter) {
-                            router.push(
-                                `/books/${book.id}/chapter/${chapter.id}` as Route,
-                            );
+                            router.push(`/books/${book.id}/chapter/${chapter.id}` as Route);
                         }
                     }}
                 />

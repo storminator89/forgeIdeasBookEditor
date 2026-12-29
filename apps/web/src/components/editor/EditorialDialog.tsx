@@ -1,5 +1,6 @@
 "use client";
 
+import ReaderFeedback, { type FeedbackSession } from "./ReaderFeedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent as Node } from "@tiptap/react";
 import {
@@ -10,6 +11,8 @@ import {
   CheckCheck,
   Clock3,
   GitCompare,
+  MessageSquareText,
+  ChartNoAxesColumn,
   PenLine,
   RotateCcw,
   ShieldCheck,
@@ -38,6 +41,7 @@ import {
   type Change,
   type Decision,
 } from "@/lib/editorial-review";
+import RhythmReview from "./RhythmReview";
 import type { EditorialSession } from "./RichTextEditor";
 
 type Props = {
@@ -45,7 +49,9 @@ type Props = {
   chapterId: string;
   payload: ChapterDraft;
   session: EditorialSession;
+  feedback: FeedbackSession;
   initialSource?: string;
+  onSelectSentence: (from: number, to: number, prompt?: string) => void;
   disabled: boolean;
   onClose: () => void;
 };
@@ -177,6 +183,8 @@ export default function EditorialDialog({
   disabled,
   session,
   initialSource,
+  onSelectSentence,
+  feedback,
   onClose,
 }: Props) {
   const { t, intlLocale } = useI18n();
@@ -188,7 +196,7 @@ export default function EditorialDialog({
     }
   });
   const snapshots = history ?? [];
-  const [mode, setMode] = useState<"check" | "compare">(
+  const [mode, setMode] = useState<"check" | "rhythm" | "compare" | "feedback">(
     initialSource ? "compare" : "check",
   );
   const [sourceId, setSourceId] = useState(
@@ -204,11 +212,14 @@ export default function EditorialDialog({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const compare = mode === "compare";
+  const rhythm = mode === "rhythm";
+  const reader = mode === "feedback";
   const readOnly = compare && !!targetId;
   const source = snapshots.find((s) => s.id === sourceId);
   const target = snapshots.find((s) => s.id === targetId);
   const result = useMemo(() => {
     try {
+      if (rhythm || reader) return [];
       if (!compare) return suggestions(session.manuscript);
       if (!source) return [];
       return compareDocuments(
@@ -218,7 +229,7 @@ export default function EditorialDialog({
     } catch {
       return null;
     }
-  }, [session, compare, source, target]);
+  }, [session, compare, source, target, rhythm, reader]);
   const changes = result ?? [];
   const change = changes[index];
   const decision = decisions.get(index);
@@ -403,11 +414,20 @@ export default function EditorialDialog({
                 aria-label={t({ de: "Ansicht im Lektorat", en: "Review mode" })}
               >
                 <button
-                  aria-pressed={!compare}
-                  onClick={() => compare && reset(() => setMode("check"))}
+                  aria-pressed={mode === "check"}
+                  onClick={() =>
+                    mode !== "check" && reset(() => setMode("check"))
+                  }
                 >
                   <SpellCheck size={16} />
                   {checkLabel}
+                </button>
+                <button
+                  aria-pressed={rhythm}
+                  onClick={() => !rhythm && reset(() => setMode("rhythm"))}
+                >
+                  <ChartNoAxesColumn size={16} />
+                  {t({ de: "Rhythmus", en: "Rhythm" })}
                 </button>
                 <button
                   aria-pressed={compare}
@@ -415,6 +435,13 @@ export default function EditorialDialog({
                 >
                   <GitCompare size={16} />
                   {compareLabel}
+                </button>
+                <button
+                  aria-pressed={reader}
+                  onClick={() => !reader && reset(() => setMode("feedback"))}
+                >
+                  <MessageSquareText size={16} />
+                  Feedback
                 </button>
               </div>
               {compare && snapshots.length > 0 ? (
@@ -452,6 +479,17 @@ export default function EditorialDialog({
                     </select>
                   </label>
                 </div>
+              ) : reader ? (
+                <span className="ed-info">
+                  {t({ de: "Kommentare aus Word · DOCX", en: "Word comments · DOCX" })}
+                </span>
+              ) : rhythm ? (
+                <span className="ed-info">
+                  {t({
+                    de: "Satzlänge, Füllwörter und Satzanfänge",
+                    en: "Sentence length, fillers and openings",
+                  })}
+                </span>
               ) : (
                 !compare && (
                   <span className="ed-info">
@@ -463,380 +501,409 @@ export default function EditorialDialog({
                 )
               )}
             </div>
-            {!result || (compare && !history) ? (
-              <div role="alert" className="ed-blank">
-                <h3>
-                  {t({
-                    de: "Textstand nicht lesbar",
-                    en: "Cannot read snapshot",
-                  })}
-                </h3>
-                <p>
-                  {t({
-                    de: "Prüfe den lokalen Speicher oder wähle einen anderen Textstand.",
-                    en: "Check local storage or choose another snapshot.",
-                  })}
-                </p>
-              </div>
-            ) : compare && !source ? (
-              <div className="ed-blank">
-                <Clock3 size={33} />
-                <h3>
-                  {saved
-                    ? t({
-                        de: "Erster Textstand gesichert",
-                        en: "First snapshot saved",
-                      })
-                    : t({
-                        de: "Noch kein Vergleich möglich",
-                        en: "No snapshot to compare yet",
-                      })}
-                </h3>
-                <p>
-                  {t({
-                    de: "Sichere eine Fassung, bearbeite dein Kapitel und öffne dann den Vergleich erneut.",
-                    en: "Save a snapshot, edit your chapter and return here to compare.",
-                  })}
-                </p>
-                {!saved && (
-                  <button
-                    className="ed-btn ed-primary"
-                    disabled={disabled}
-                    onClick={() => {
-                      if (backup()) {
-                        setError("");
-                        setSaved(true);
-                      }
-                    }}
-                  >
-                    {t({ de: "Textstand sichern", en: "Save snapshot" })}
-                  </button>
-                )}
-              </div>
-            ) : !change ? (
-              <div className="ed-blank">
-                <CheckCheck size={36} />
-                <h3>
-                  {compare
-                    ? t({
-                        de: "Keine Unterschiede im Kapiteltext",
-                        en: "No differences in chapter content",
-                      })
-                    : t({
-                        de: "Keine Auffälligkeiten gefunden",
-                        en: "No suggestions found",
-                      })}
-                </h3>
-                <p>
-                  {compare
-                    ? t({
-                        de: "Titel, Status und Notizen sind vom Vergleich ausgenommen.",
-                        en: "Title, status and notes are excluded from comparison.",
-                      })
-                    : t({
-                        de: "Die lokale Prüfung erkennt ausgewählte Schreibmuster. Sie ersetzt keine vollständige Rechtschreibprüfung.",
-                        en: "Local checks cover selected writing patterns, not full spellchecking.",
-                      })}
-                </p>
-              </div>
+            {reader ? (
+              <ReaderFeedback
+                title={payload.title}
+                notes={payload.notes}
+                session={session}
+                feedback={feedback}
+                open={onSelectSentence}
+                disabled={disabled}
+              />
+            ) : rhythm ? (
+              <RhythmReview
+                bookId={bookId}
+                title={payload.title}
+                session={session}
+                open={onSelectSentence}
+              />
             ) : (
-              <div className="ed-body">
-                <aside
-                  className="ed-list"
-                  aria-label={t({ de: "Fundstellen", en: "Findings" })}
-                >
-                  <div className="ed-list-title">
-                    {compare
-                      ? t({ de: "Unterschiede", en: "Differences" })
-                      : t({ de: "Vorschläge", en: "Suggestions" })}{" "}
-                    <span>{count}</span>
-                  </div>
-                  <div className="ed-items" key={pageStart}>
-                    {changes
-                      .slice(pageStart, pageStart + batch)
-                      .map((item, i) => {
-                        const cursor = pageStart + i;
-                        const answer = decisions.get(cursor);
-                        return (
-                          <button
-                            key={cursor}
-                            ref={cursor === index ? currentItem : null}
-                            aria-current={cursor === index ? "true" : undefined}
-                            disabled={draft !== null}
-                            onClick={() => choose(cursor)}
-                          >
-                            <span>{String(cursor + 1).padStart(2, "0")}</span>
-                            <div>
-                              <strong>{titleFor(item, t)}</strong>
-                              <small>{snippet(item, t)}</small>
-                            </div>
-                            {answer &&
-                              (answer.accepted ? (
-                                <Check
-                                  size={17}
-                                  aria-label={t({
-                                    de: "Vorgemerkt",
-                                    en: "Selected",
-                                  })}
-                                />
-                              ) : (
-                                <X
-                                  size={15}
-                                  aria-label={t({
-                                    de: "Verworfen",
-                                    en: "Skipped",
-                                  })}
-                                />
-                              ))}
-                          </button>
-                        );
+              <>
+                {!result || (compare && !history) ? (
+                  <div role="alert" className="ed-blank">
+                    <h3>
+                      {t({
+                        de: "Textstand nicht lesbar",
+                        en: "Cannot read snapshot",
                       })}
-                  </div>
-                  {count > batch && (
-                    <div className="ed-pages">
-                      <button
-                        disabled={!pageStart || draft !== null}
-                        onClick={() => choose(pageStart - batch)}
-                      >
-                        ← {t({ de: "Zurück", en: "Back" })}
-                      </button>
-                      {pageStart + 1}–{Math.min(count, pageStart + batch)}
-                      <button
-                        disabled={pageStart + batch >= count || draft !== null}
-                        onClick={() => choose(pageStart + batch)}
-                      >
-                        {t({ de: "Weiter", en: "More" })} →
-                      </button>
-                    </div>
-                  )}
-                </aside>
-                <div className="ed-stage">
-                  <div className="ed-location">
-                    <span className="eyebrow">
-                      {t({ de: "Abschnitt", en: "Section" })}{" "}
-                      {changeIndex(change) + 1}
-                    </span>
-                    <div className="ed-step">
-                      <span aria-live="polite">
-                        {index + 1} / {count}
-                      </span>
-                      <button
-                        className="ed-icon"
-                        aria-label={previous}
-                        disabled={index === 0 || draft !== null}
-                        onClick={() => choose(index - 1)}
-                      >
-                        <ArrowUp size={16} />
-                      </button>
-                      <button
-                        className="ed-icon"
-                        aria-label={next}
-                        disabled={index === count - 1 || draft !== null}
-                        onClick={() => choose(index + 1)}
-                      >
-                        <ArrowDown size={16} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="ed-scroll" key={index}>
-                    <h3>{titleFor(change, t)}</h3>
-                    <p className="ed-explain">
-                      {readOnly
-                        ? t({
-                            de: "Nur Ansicht. Wähle den aktuellen Entwurf als Vergleichsziel, um Änderungen zu übernehmen.",
-                            en: "Read only. Compare against the current draft to apply changes.",
-                          })
-                        : change.kind === "text" && change.rule
-                          ? t(change.rule.reason)
-                          : t({
-                              de: "Übernimm diese Stelle aus der Referenz oder behalte deinen Entwurf.",
-                              en: "Use this passage from the reference or keep your draft.",
-                            })}
+                    </h3>
+                    <p>
+                      {t({
+                        de: "Prüfe den lokalen Speicher oder wähle einen anderen Textstand.",
+                        en: "Check local storage or choose another snapshot.",
+                      })}
                     </p>
-                    <div className="ed-pair">
-                      <section>
-                        <h4>
+                  </div>
+                ) : compare && !source ? (
+                  <div className="ed-blank">
+                    <Clock3 size={33} />
+                    <h3>
+                      {saved
+                        ? t({
+                            de: "Erster Textstand gesichert",
+                            en: "First snapshot saved",
+                          })
+                        : t({
+                            de: "Noch kein Vergleich möglich",
+                            en: "No snapshot to compare yet",
+                          })}
+                    </h3>
+                    <p>
+                      {t({
+                        de: "Sichere eine Fassung, bearbeite dein Kapitel und öffne dann den Vergleich erneut.",
+                        en: "Save a snapshot, edit your chapter and return here to compare.",
+                      })}
+                    </p>
+                    {!saved && (
+                      <button
+                        className="ed-btn ed-primary"
+                        disabled={disabled}
+                        onClick={() => {
+                          if (backup()) {
+                            setError("");
+                            setSaved(true);
+                          }
+                        }}
+                      >
+                        {t({ de: "Textstand sichern", en: "Save snapshot" })}
+                      </button>
+                    )}
+                  </div>
+                ) : !change ? (
+                  <div className="ed-blank">
+                    <CheckCheck size={36} />
+                    <h3>
+                      {compare
+                        ? t({
+                            de: "Keine Unterschiede im Kapiteltext",
+                            en: "No differences in chapter content",
+                          })
+                        : t({
+                            de: "Keine Auffälligkeiten gefunden",
+                            en: "No suggestions found",
+                          })}
+                    </h3>
+                    <p>
+                      {compare
+                        ? t({
+                            de: "Titel, Status und Notizen sind vom Vergleich ausgenommen.",
+                            en: "Title, status and notes are excluded from comparison.",
+                          })
+                        : t({
+                            de: "Die lokale Prüfung erkennt ausgewählte Schreibmuster. Sie ersetzt keine vollständige Rechtschreibprüfung.",
+                            en: "Local checks cover selected writing patterns, not full spellchecking.",
+                          })}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="ed-body">
+                    <aside
+                      className="ed-list"
+                      aria-label={t({ de: "Fundstellen", en: "Findings" })}
+                    >
+                      <div className="ed-list-title">
+                        {compare
+                          ? t({ de: "Unterschiede", en: "Differences" })
+                          : t({ de: "Vorschläge", en: "Suggestions" })}{" "}
+                        <span>{count}</span>
+                      </div>
+                      <div className="ed-items" key={pageStart}>
+                        {changes
+                          .slice(pageStart, pageStart + batch)
+                          .map((item, i) => {
+                            const cursor = pageStart + i;
+                            const answer = decisions.get(cursor);
+                            return (
+                              <button
+                                key={cursor}
+                                ref={cursor === index ? currentItem : null}
+                                aria-current={
+                                  cursor === index ? "true" : undefined
+                                }
+                                disabled={draft !== null}
+                                onClick={() => choose(cursor)}
+                              >
+                                <span>
+                                  {String(cursor + 1).padStart(2, "0")}
+                                </span>
+                                <div>
+                                  <strong>{titleFor(item, t)}</strong>
+                                  <small>{snippet(item, t)}</small>
+                                </div>
+                                {answer &&
+                                  (answer.accepted ? (
+                                    <Check
+                                      size={17}
+                                      aria-label={t({
+                                        de: "Vorgemerkt",
+                                        en: "Selected",
+                                      })}
+                                    />
+                                  ) : (
+                                    <X
+                                      size={15}
+                                      aria-label={t({
+                                        de: "Verworfen",
+                                        en: "Skipped",
+                                      })}
+                                    />
+                                  ))}
+                              </button>
+                            );
+                          })}
+                      </div>
+                      {count > batch && (
+                        <div className="ed-pages">
+                          <button
+                            disabled={!pageStart || draft !== null}
+                            onClick={() => choose(pageStart - batch)}
+                          >
+                            ← {t({ de: "Zurück", en: "Back" })}
+                          </button>
+                          {pageStart + 1}–{Math.min(count, pageStart + batch)}
+                          <button
+                            disabled={
+                              pageStart + batch >= count || draft !== null
+                            }
+                            onClick={() => choose(pageStart + batch)}
+                          >
+                            {t({ de: "Weiter", en: "More" })} →
+                          </button>
+                        </div>
+                      )}
+                    </aside>
+                    <div className="ed-stage">
+                      <div className="ed-location">
+                        <span className="eyebrow">
+                          {t({ de: "Abschnitt", en: "Section" })}{" "}
+                          {changeIndex(change) + 1}
+                        </span>
+                        <div className="ed-step">
+                          <span aria-live="polite">
+                            {index + 1} / {count}
+                          </span>
+                          <button
+                            className="ed-icon"
+                            aria-label={previous}
+                            disabled={index === 0 || draft !== null}
+                            onClick={() => choose(index - 1)}
+                          >
+                            <ArrowUp size={16} />
+                          </button>
+                          <button
+                            className="ed-icon"
+                            aria-label={next}
+                            disabled={index === count - 1 || draft !== null}
+                            onClick={() => choose(index + 1)}
+                          >
+                            <ArrowDown size={16} />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="ed-scroll" key={index}>
+                        <h3>{titleFor(change, t)}</h3>
+                        <p className="ed-explain">
                           {readOnly
                             ? t({
-                                de: "Vergleichsstand",
-                                en: "Comparison snapshot",
+                                de: "Nur Ansicht. Wähle den aktuellen Entwurf als Vergleichsziel, um Änderungen zu übernehmen.",
+                                en: "Read only. Compare against the current draft to apply changes.",
                               })
-                            : t({
-                                de: "Aktueller Entwurf",
-                                en: "Current draft",
-                              })}
-                        </h4>
-                        <p>
-                          <Excerpt change={change} proposed={false} />
+                            : change.kind === "text" && change.rule
+                              ? t(change.rule.reason)
+                              : t({
+                                  de: "Übernimm diese Stelle aus der Referenz oder behalte deinen Entwurf.",
+                                  en: "Use this passage from the reference or keep your draft.",
+                                })}
                         </p>
-                      </section>
-                      <section>
-                        <h4>
-                          {draft !== null || decision?.custom !== undefined
-                            ? t({ de: "Eigene Fassung", en: "Your wording" })
-                            : compare
-                              ? t({ de: "Referenz", en: "Reference" })
-                              : t({ de: "Vorschlag", en: "Suggestion" })}
-                        </h4>
-                        <p>
-                          <Excerpt
-                            change={change}
-                            proposed
-                            custom={replacement}
-                          />
-                        </p>
-                      </section>
-                    </div>
-                    {draft !== null && (
-                      <label className="ed-edit">
-                        {t({
-                          de: "Ersatz für die markierte Stelle",
-                          en: "Replacement for the highlighted text",
-                        })}
-                        <input
-                          autoFocus
-                          value={draft}
-                          maxLength={10000}
-                          onChange={(event) => setDraft(event.target.value)}
-                        />
-                      </label>
-                    )}
-                    {!readOnly && (
-                      <div className="ed-actions">
-                        {draft !== null ? (
-                          <>
-                            <button
-                              className="ed-btn ed-primary"
-                              onClick={() => decide(true, replacement)}
-                            >
-                              <Check size={16} />
-                              {t({
-                                de: "Fassung vormerken",
-                                en: "Select wording",
-                              })}
-                            </button>
-                            <button
-                              className="ed-btn"
-                              onClick={() => setDraft(null)}
-                            >
-                              {cancel}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              className="ed-btn ed-primary"
-                              aria-pressed={decision?.accepted ?? false}
-                              onClick={() => decide(true, decision?.custom)}
-                            >
-                              <Check size={16} />
-                              {decision?.accepted
-                                ? t({ de: "Vorgemerkt", en: "Selected" })
-                                : t({ de: "Vormerken", en: "Select" })}
-                            </button>
-                            <button
-                              className="ed-btn"
-                              aria-pressed={decision?.accepted === false}
-                              onClick={() => decide(false)}
-                            >
-                              <X size={15} />
-                              {compare
+                        <div className="ed-pair">
+                          <section>
+                            <h4>
+                              {readOnly
                                 ? t({
-                                    de: "Entwurf behalten",
-                                    en: "Keep draft",
+                                    de: "Vergleichsstand",
+                                    en: "Comparison snapshot",
                                   })
-                                : t({ de: "Verwerfen", en: "Dismiss" })}
-                            </button>
-                            {change.kind === "text" && (
-                              <button
-                                className="ed-btn ed-soft"
-                                onClick={() =>
-                                  setDraft(
-                                    decision?.custom ?? change.replacement,
-                                  )
-                                }
-                              >
-                                <PenLine size={15} />
-                                {t({ de: "Anpassen", en: "Customize" })}
-                              </button>
+                                : t({
+                                    de: "Aktueller Entwurf",
+                                    en: "Current draft",
+                                  })}
+                            </h4>
+                            <p>
+                              <Excerpt change={change} proposed={false} />
+                            </p>
+                          </section>
+                          <section>
+                            <h4>
+                              {draft !== null || decision?.custom !== undefined
+                                ? t({
+                                    de: "Eigene Fassung",
+                                    en: "Your wording",
+                                  })
+                                : compare
+                                  ? t({ de: "Referenz", en: "Reference" })
+                                  : t({ de: "Vorschlag", en: "Suggestion" })}
+                            </h4>
+                            <p>
+                              <Excerpt
+                                change={change}
+                                proposed
+                                custom={replacement}
+                              />
+                            </p>
+                          </section>
+                        </div>
+                        {draft !== null && (
+                          <label className="ed-edit">
+                            {t({
+                              de: "Ersatz für die markierte Stelle",
+                              en: "Replacement for the highlighted text",
+                            })}
+                            <input
+                              autoFocus
+                              value={draft}
+                              maxLength={10000}
+                              onChange={(event) => setDraft(event.target.value)}
+                            />
+                          </label>
+                        )}
+                        {!readOnly && (
+                          <div className="ed-actions">
+                            {draft !== null ? (
+                              <>
+                                <button
+                                  className="ed-btn ed-primary"
+                                  onClick={() => decide(true, replacement)}
+                                >
+                                  <Check size={16} />
+                                  {t({
+                                    de: "Fassung vormerken",
+                                    en: "Select wording",
+                                  })}
+                                </button>
+                                <button
+                                  className="ed-btn"
+                                  onClick={() => setDraft(null)}
+                                >
+                                  {cancel}
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  className="ed-btn ed-primary"
+                                  aria-pressed={decision?.accepted ?? false}
+                                  onClick={() => decide(true, decision?.custom)}
+                                >
+                                  <Check size={16} />
+                                  {decision?.accepted
+                                    ? t({ de: "Vorgemerkt", en: "Selected" })
+                                    : t({ de: "Vormerken", en: "Select" })}
+                                </button>
+                                <button
+                                  className="ed-btn"
+                                  aria-pressed={decision?.accepted === false}
+                                  onClick={() => decide(false)}
+                                >
+                                  <X size={15} />
+                                  {compare
+                                    ? t({
+                                        de: "Entwurf behalten",
+                                        en: "Keep draft",
+                                      })
+                                    : t({ de: "Verwerfen", en: "Dismiss" })}
+                                </button>
+                                {change.kind === "text" && (
+                                  <button
+                                    className="ed-btn ed-soft"
+                                    onClick={() =>
+                                      setDraft(
+                                        decision?.custom ?? change.replacement,
+                                      )
+                                    }
+                                  >
+                                    <PenLine size={15} />
+                                    {t({ de: "Anpassen", en: "Customize" })}
+                                  </button>
+                                )}
+                              </>
                             )}
-                          </>
+                          </div>
                         )}
                       </div>
+                    </div>
+                  </div>
+                )}
+                {error && (
+                  <p className="ed-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <footer className="ed-foot">
+                  <div className="ed-progress" role="status">
+                    {readOnly ? (
+                      <>
+                        <Clock3 size={15} />
+                        {t({ de: "Nur Ansicht", en: "Read only" })}
+                      </>
+                    ) : disabled ? (
+                      t({
+                        de: "Speichern, Generierung oder Wiederherstellung noch offen.",
+                        en: "Saving, generation or recovery is still pending.",
+                      })
+                    ) : (
+                      <>
+                        <span>
+                          {t(
+                            { de: "{{n}} vorgemerkt", en: "{{n}} selected" },
+                            { n: accepted },
+                          )}
+                        </span>
+                        {count > 0 && (
+                          <span>
+                            {t(
+                              { de: "{{n}} offen", en: "{{n}} left" },
+                              { n: count - decisions.size },
+                            )}
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
-                </div>
-              </div>
+                  {!readOnly && count > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        className="ed-icon"
+                        disabled={!decisions.size || draft !== null}
+                        title={t({
+                          de: "Auswahl zurücksetzen",
+                          en: "Reset choices",
+                        })}
+                        aria-label={t({
+                          de: "Auswahl zurücksetzen",
+                          en: "Reset choices",
+                        })}
+                        onClick={() => reset(() => {})}
+                      >
+                        <RotateCcw size={15} />
+                      </button>
+                      <button
+                        className="ed-btn ed-primary"
+                        disabled={disabled || accepted === 0 || draft !== null}
+                        onClick={apply}
+                      >
+                        {t({ de: "Auswahl übernehmen", en: "Apply selection" })}
+                      </button>
+                    </>
+                  )}
+                  {(readOnly || !count) && (
+                    <button className="ed-btn" onClick={close}>
+                      {t({ de: "Schließen", en: "Close" })}
+                    </button>
+                  )}
+                </footer>
+              </>
             )}
-            {error && (
-              <p className="ed-error" role="alert">
-                {error}
-              </p>
-            )}
-            <footer className="ed-foot">
-              <div className="ed-progress" role="status">
-                {readOnly ? (
-                  <>
-                    <Clock3 size={15} />
-                    {t({ de: "Nur Ansicht", en: "Read only" })}
-                  </>
-                ) : disabled ? (
-                  t({
-                    de: "Speichern, Generierung oder Wiederherstellung noch offen.",
-                    en: "Saving, generation or recovery is still pending.",
-                  })
-                ) : (
-                  <>
-                    <span>
-                      {t(
-                        { de: "{{n}} vorgemerkt", en: "{{n}} selected" },
-                        { n: accepted },
-                      )}
-                    </span>
-                    {count > 0 && (
-                      <span>
-                        {t(
-                          { de: "{{n}} offen", en: "{{n}} left" },
-                          { n: count - decisions.size },
-                        )}
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-              {!readOnly && count > 0 && (
-                <>
-                  <button
-                    type="button"
-                    className="ed-icon"
-                    disabled={!decisions.size || draft !== null}
-                    title={t({
-                      de: "Auswahl zurücksetzen",
-                      en: "Reset choices",
-                    })}
-                    aria-label={t({
-                      de: "Auswahl zurücksetzen",
-                      en: "Reset choices",
-                    })}
-                    onClick={() => reset(() => {})}
-                  >
-                    <RotateCcw size={15} />
-                  </button>
-                  <button
-                    className="ed-btn ed-primary"
-                    disabled={disabled || accepted === 0 || draft !== null}
-                    onClick={apply}
-                  >
-                    {t({ de: "Auswahl übernehmen", en: "Apply selection" })}
-                  </button>
-                </>
-              )}
-              {(readOnly || !count) && (
-                <button className="ed-btn" onClick={close}>
-                  {t({ de: "Schließen", en: "Close" })}
-                </button>
-              )}
-            </footer>
           </>
         )}
       </DialogContent>

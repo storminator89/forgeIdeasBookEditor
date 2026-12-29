@@ -1,3 +1,4 @@
+import { originOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { chapterInput, ids } from "@/lib/server/book-input";
 import { z } from "zod";
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId } = await params;
     const input = await readBody(request, chapterInput);
-    return saveChapter(bookId, input);
+    return saveChapter(bookId, input, undefined, undefined, originOf(request));
   }, 201);
 }
 

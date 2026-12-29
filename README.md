@@ -2,14 +2,18 @@
 
 ### Von der ersten Idee zum fertigen Manuskript
 
-Forge Studio bündelt Manuskript, Figuren, Handlung und Weltenbau. Die Bibliothek bringt dich direkt zum letzten Kapitel. Für neue Projekte kannst du mit einem Genre starten, ein Manuskript importieren oder den optionalen KI-Assistenten nutzen.
+Forge Studio ist ein lokaler Arbeitsplatz für Autorinnen und Autoren. Verbinde Kapitel, Figuren und Schauplätze, illustriere eine Szene und hör dir ihren Dialog mit verteilten Rollen an. Im Git-Verlauf siehst du, was du geschrieben und welche KI-Vorschläge du übernommen hast.
+
+**[Rundgang durch das Studio](docs/STUDIO.md)** · [Einrichtung](#installation) · [KI und Modelle](#ki-konfiguration--ai-configuration) · [Sicherung](docs/STUDIO.md#sichern-und-umziehen) · [Wettbewerbsvergleich](docs/WETTBEWERB.md)
+
+In einer leeren Bibliothek kannst du über **Beispielbuch entdecken** den Krimi *Das letzte Leuchtfeuer* anlegen. Er enthält fünf geplante Kapitel, eine erste Szene und drei miteinander verbundene Figuren. Dafür brauchst du keinen API-Schlüssel. Öffne in der Vorschau das erste Kapitel, um die Hafenkulisse zu hören. In eigenen Büchern spielt die Vorschau die Vertonungen der aufgeschlagenen Kapitel ab.
 
 ![Forge Studio Bibliothek](docs/screenshots/library-desktop.webp)
 
 | Schreiben | Planen | Dranbleiben |
 | --- | --- | --- |
 | Rich-Text-Editor, Fokusmodus, automatisches Speichern | Kapitel, Figurenbeziehungen, Handlung und Weltenbau | Tagesziele, Manuskriptziel und schneller Wiedereinstieg |
-| Lokale Entwürfe mit Wiederherstellung nach Speicherfehlern | Story-Wizard und KI-Assistenz mit deinem Anbieter | Favoriten, Genre-Filter, Karten- und Listenansicht |
+| Muse mit auswählbaren Quellen und Textvergleich | Editierbares Konzept, Bildreferenzen und Figurenstimmen | Git-Verlauf, benannte Stände und Wiederherstellung |
 
 <details>
 <summary>Ein Blick ins Schreibstudio</summary>
@@ -24,32 +28,65 @@ Forge Studio bündelt Manuskript, Figuren, Handlung und Weltenbau. Die Bibliothe
 
 ![Ruhiger Fokusmodus](docs/screenshots/focus-desktop.webp)
 
-![Lokale Textstände mit Vorschau](docs/screenshots/history-desktop.webp)
+![Versionsverlauf mit KI-Änderungen](docs/screenshots/history-desktop.webp)
+
+![Figuren und Porträts im Beispielprojekt](docs/screenshots/characters-desktop.webp)
+
+![Dialog mit verteilten Rollen](docs/screenshots/voices-desktop.webp)
+
+Die Aufnahmen zeigen das lokale Beispielprojekt und weitere Testbücher. Für KI-Antworten und Modelllisten wurde ein lokaler Testanbieter verwendet. Die Illustration des aufgeschlagenen Buchs, die drei Figurenporträts und das Logbuch im Beispielprojekt wurden mit KI gestaltet. Die 23 Sekunden lange Hafenkulisse stammt aus OpenAI Sound. Ihr Pegel wurde angepasst, Anfang und Ende wurden sanft ein- und ausgeblendet.
 
 ![Lektorat mit Versionsvergleich](docs/screenshots/review-desktop.webp)
 
 </details>
 
-**Schreibansicht:** Im Kapitel oder direkt im Fokusmodus kannst du über das T-Symbol Schriftart, Größe und Satzbreite wählen. Diese Einstellungen betreffen nur die Ansicht, nicht die exportierte Datei. Die Schriften DM Sans und Source Serif 4 werden lokal mitgeliefert (Lizenzen in `apps/web/src/assets/fonts/`).
+Im Kapitel und im Fokusmodus stellst du über das T-Symbol Schriftart, Größe und Satzbreite ein. Das verändert ausschließlich die Ansicht. DM Sans und Source Serif 4 liegen mit ihren Lizenzen in `apps/web/src/assets/fonts/`.
 
-> Favoriten, Schreibansicht, Schreibziele, zuletzt geöffnete Kapitel, Wiederherstellungsentwürfe und Textstände werden im Browser auf dem jeweiligen Gerät gespeichert. Das Manuskript wird weiterhin in der Datenbank gespeichert. Lokale Entwürfe ersetzen kein regelmäßiges Backup.
+| Tasten | Funktion |
+| --- | --- |
+| `Strg/⌘ + S` | Kapitel speichern |
+| `Strg/⌘ + J` | Muse öffnen |
+| `Strg/⌘ + K` | Bibliothek oder Buch durchsuchen, im Editor die Kapitelwahl öffnen |
+| `Strg/⌘ + Shift + F` | Fokusmodus wechseln |
+| `Strg/⌘ + Shift + E` | Lektorat öffnen |
+| `Esc` | Dialog schließen oder Fokusmodus beenden |
 
-**Shortcuts:** `Strg/⌘ + S` speichert das Kapitel, `Strg/⌘ + K` öffnet in der Bibliothek und im Buch die Suche und im Editor die Kapitelwahl, `Strg/⌘ + Shift + F` schaltet den Fokusmodus um, `Strg/⌘ + Shift + E` öffnet das Lektorat. `Esc` beendet den Fokusmodus und schließt Dialoge.
+### Mit einem vorhandenen Buch beginnen
+
+Unter **Neues Buch → Importieren** lassen sich DOCX, Markdown und TXT einlesen. Überprüfe die Kapitelfolge, passe Titel an und lege fest, welche Zwischenüberschriften im vorigen Kapitel bleiben. Für ein bereits in Forge geschriebenes Buch kannst du eine `.forge.zip` wählen. Sie wird als Kopie mit eigenem Verlauf angelegt.
+
+![Ein Manuskript vor dem Import gliedern](docs/screenshots/import-desktop.webp)
+
+In der **Kapitelmatrix** kannst du geplante Auftritte, tatsächlich erwähnte Namen und Handlungspunkte vergleichen. **Aus Text erkennen** schlägt nach deiner Bestätigung Figuren und Orte mit wörtlichen Belegen vor. Im **Wörterbuch** hinterlegst du Spitznamen und die gewünschte Aussprache.
+
+![Kapitel, Verknüpfungen und Textstellen](docs/screenshots/map-desktop.webp)
+
+### Git-Verlauf
+
+Öffne den **Versionsverlauf** im Buch oder im Kapitel. Über die Suche findest du auch ältere Stände nach Name oder Git-ID. **Herkunft** zeigt die letzte Textänderung pro Wort im Kapitel. Über **Beteiligte Stände** gelangst du zum zugehörigen Vergleich. Über **Stand markieren** kannst du einer Fassung einen Namen geben. Vergleiche einen Eintrag mit seiner Vorgängerfassung, dem jetzigen Stand oder einem weiteren geladenen Eintrag. Beim Wiederherstellen eines Buchs oder Kapitels bleibt die bisherige Fassung im Verlauf. Bei älteren Büchern beginnt der Verlauf ab dem ersten erfassten Stand.
+
+> **Vertraulich behandeln.** Ein Git-Bundle enthält auch Notizen und gelöschte Texte des ganzen Buchs im Klartext. Mit **Projekt sichern** erhältst du eine in Forge importierbare ZIP-Datei mit den Fassungen und auf Wunsch den zugehörigen Medien. Beide Downloads enthalten private Manuskriptdaten. Der Verlauf bleibt lokal. Beim Löschen eines Buchs wird auch sein Verlauf gelöscht. [Mehr zu Herkunft und Sicherung](docs/STUDIO.md#git-und-urheberschaft)
 
 ### Lektorat
 
 Öffne **Kapitelaktionen → Lektorat** oder wähle in den **Textständen** eine Fassung und dann **Im Lektorat vergleichen**.
 
-- **Textprüfung:** Lokale Regeln schlagen Korrekturen bei Wortwiederholungen, Abständen und Auslassungszeichen vor. Sie benötigen keinen KI-Dienst und ersetzen keine umfassende Rechtschreib- oder Grammatikprüfung. Code und verlinkter Text werden übersprungen.
-- **Versionsvergleich:** Wähle eine lokale Referenz und vergleiche sie mit dem aktuellen Entwurf oder einem zweiten gespeicherten Stand. Zwei gespeicherte Fassungen lassen sich nur ansehen. Für Änderungen am Manuskript muss das Vergleichsziel der aktuelle Entwurf sein.
+- **Textprüfung** – Lokale Regeln schlagen Korrekturen bei Wortwiederholungen, Abständen und Auslassungszeichen vor. Sie benötigen keinen KI-Dienst und ersetzen keine umfassende Rechtschreib- oder Grammatikprüfung. Code und verlinkter Text werden übersprungen.
+- **Rhythmus** – Vergleiche Satzlängen, ähnliche Anfänge und Füllwörter. Springe zur Stelle, lass sie dir vorlesen oder frage Muse nach einer Variante.
+- **Feedback** – Lade eine Lesekopie als DOCX und öffne später die [Rückmeldungen zu einer Word-Datei](docs/STUDIO.md#rückmeldungen-zu-einer-word-datei) direkt an der passenden Textstelle. Der Browser wertet die Kommentare auf dem Gerät aus.
+- **Versionsvergleich** – Wähle eine lokale Referenz und vergleiche sie mit dem aktuellen Entwurf oder einem zweiten gespeicherten Stand. Zwei gespeicherte Fassungen lassen sich nur ansehen. Für Änderungen am Manuskript muss das Vergleichsziel der aktuelle Entwurf sein.
 - **Vormerken** wählt eine einzelne Stelle aus. Mit **Anpassen** gibst du eine eigene Formulierung ein. Struktur- und Formatänderungen werden als zusammenhängende Blöcke behandelt. Das Schließen des Dialogs speichert keine Auswahl.
 - Erst **Auswahl übernehmen** ändert den Kapiteltext. Der aktuelle Entwurf wird vorher lokal gesichert. Schlägt das fehl oder hat sich der Text inzwischen geändert, bleibt er unangetastet. Titel, Status, Notizen und Zusammenfassung bleiben erhalten. Die Speicherung in der Datenbank übernimmt der normale Editor.
 
 ### Textstände und Navigation
 
-Im Kapitelmenü findest du **Textstände** und den **Textexport** des aktuellen Kapitels. Vor dem Speichern wird der vorherige Textstand lokal gesichert, höchstens alle fünf Minuten. Bis zu zehn Stände je Kapitel (zusätzlich durch ein Speicherlimit begrenzt) lassen sich mit Titel, Zusammenfassung, Notizen und Status wiederherstellen. Vorher wird der aktuelle Entwurf gesichert. Manuelle Stände kannst du jederzeit anlegen. Der Verlauf ist gerätegebunden und geht beim Löschen der Browserdaten verloren.
+[Ein neues Kapitel öffnen](docs/STUDIO.md#ein-neues-kapitel-öffnen) und direkt losschreiben. Bei Bedarf stehen die letzten Zeilen des vorherigen Kapitels, die Planung oder ein Schreibimpuls bereit.
 
-Die Kapitelwahl sowie die Links zum vorherigen/nächsten Kapitel und zurück ins Buch warten auf ausstehende Speicheranfragen. Bei einem Fehler bleibt der Editor geöffnet. Im Fokusmodus verschwinden Navigation und Formatierungsleiste; Wortzahl und Speicherstatus bleiben dezent sichtbar. Die gewohnten Formatierungstasten funktionieren weiterhin.
+Falls der Editor nicht startet, bietet die [Ausweichansicht](docs/STUDIO.md#wenn-ein-kapitel-nicht-öffnet) verfügbare Entwürfe als TXT-Datei an. Bewahre die Browserdaten bis zur Sicherung auf.
+
+Im Kapitelmenü findest du **Textstände** und den **Textexport** des aktuellen Kapitels. Vor dem Speichern wird der vorherige Textstand lokal gesichert, höchstens alle fünf Minuten. Bis zu zehn Stände je Kapitel (zusätzlich durch ein Speicherlimit begrenzt) lassen sich mit Titel, Zusammenfassung, Notizen und Status wiederherstellen. Vorher wird der aktuelle Entwurf gesichert. Manuelle Stände kannst du jederzeit anlegen. Diese zusätzlichen Textstände sind wie Favoriten, Schreibziele, Schreibansicht und Wiederherstellungsentwürfe an das Browserprofil gebunden. Beim Löschen der Browserdaten bleiben die gespeicherten Kapitel und der Git-Verlauf in der Datenbank erhalten.
+
+Die Kapitelwahl sowie die Links zum vorherigen/nächsten Kapitel und zurück ins Buch warten auf ausstehende Speicheranfragen. Bei einem Fehler bleibt der Editor geöffnet. Im Fokusmodus bleiben Wortzahl und Speicherstatus dezent sichtbar. Navigation und Formatierungsleiste werden ausgeblendet. Die gewohnten Formatierungstasten funktionieren weiterhin.
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)](https://reactjs.org/)
@@ -64,15 +101,14 @@ Die Kapitelwahl sowie die Links zum vorherigen/nächsten Kapitel und zurück ins
 
 ## Deutsch
 
-Ein KI-gestütztes Tool zur Planung, Erstellung und Verwaltung literarischer Projekte. Von der ersten Idee bis zum druckfertigen Manuskript.
-
 ### Hauptmerkmale
 
-- **KI Story Wizard** -- Verwandle eine Idee in ein Konzept. Die KI stellt Fragen, um Plot-Löcher zu schließen.
-- **Charakter-Management** -- Erstelle komplexe Charaktere mit KI-Unterstützung.
-- **Premium Editor** -- Ablenkungsfreier Schreibbereich basierend auf TipTap.
-- **Welterstellung** -- Verwalte Handlungspunkte und Welt-Elemente.
-- **PDF-Export** -- Exportiere dein Buch in professionellem A4-Format.
+- **Schreiben** – TipTap mit Fokusmodus, lokalem Lektorat, automatischem Speichern und Wiederherstellung.
+- **Planen** – Ein bearbeitbares Konzept, Figuren mit Beziehungen, Handlungspunkte, Welt und Kapitelkarten.
+- **Muse** – Fragen mit ausgewählten Quellen stellen, Varianten vergleichen und Änderungen gezielt übernehmen.
+- **Bild & Ton** – Porträts und Szenen aus dem aktuellen Entwurf, Referenzbilder, Stimmproben und mehrstimmige Lesungen.
+- **Verlauf** – Git pro Buch, Herkunft von Wörtern und Feldern, Vergleich und gezieltes Wiederherstellen einzelner Eigenschaften.
+- **Export** – Vorschau, PDF, EPUB, DOCX, Git-Bundle und ein transportables Forge-Projekt.
 
 ---
 
@@ -80,15 +116,16 @@ Ein KI-gestütztes Tool zur Planung, Erstellung und Verwaltung literarischer Pro
 
 ## English
 
-An AI-powered toolkit for planning, creating, and managing literary projects. From the first idea to a polished manuscript.
+Forge Studio is a local writing app for one person. Try **Explore sample book** in an empty library to start without an API key.
 
 ### Key Features
 
-- **AI Story Wizard** -- Transform an idea into a concept. The AI asks questions to fill plot holes.
-- **Character Management** -- Create complex characters with AI assistance.
-- **Premium Editor** -- Distraction-free writing environment powered by TipTap.
-- **World Building** -- Manage plot points and world elements.
-- **PDF Export** -- Export your book in professional A4 format.
+- Plan a book with an editable outline, chapter cards, character relationships and world notes.
+- Draft and revise in a distraction-free TipTap editor with autosave and local proofreading.
+- Choose sources or limit Muse to the text before the cursor, compare variants and review suggested changes before applying them.
+- Use one shared OpenAI key for text, reference-based illustration and narrated scenes with saved character voices. Available model families are grouped from the provider’s model list.
+- Review your edits and accepted AI contributions in each book’s local Git history. Restore a chapter or the full book while keeping later revisions.
+- Export PDF, EPUB, DOCX or a separate Git bundle. Keep bundles private as they include past drafts and notes. Use **Back up project** to move an independent copy including revisions and media to another Forge installation.
 
 ---
 
@@ -96,6 +133,7 @@ An AI-powered toolkit for planning, creating, and managing literary projects. Fr
 
 - **Node.js** ab 24.14 (empfohlen wird die aktuelle 24.x-LTS-Version)
 - **pnpm** 12.31.0 (siehe `packageManager` in `package.json`)
+- **Git** für das Klonen und die Integrationstests. Die laufende App bringt ihre eigene Git-Bibliothek mit.
 - **Turso CLI** (optional, für lokale Datenbank-Entwicklung)
 
 pnpm installieren (falls nicht vorhanden):
@@ -110,7 +148,7 @@ npm install -g pnpm@12.31.0
 ### 1. Repository klonen
 
 ```bash
-git clone --branch main https://github.com/storminator89/forgeIdeasBookEditor.git
+git clone https://github.com/storminator89/forgeIdeasBookEditor.git
 cd forgeIdeasBookEditor
 ```
 
@@ -128,7 +166,7 @@ Die App benötigt eine `.env`-Datei im Verzeichnis `apps/web/`. Erstelle diese a
 cp -n apps/web/.env.example apps/web/.env
 ```
 
-Falls keine `.env.example` vorhanden ist, erstelle `apps/web/.env` mit folgendem Inhalt:
+Erzeuge für eine neue Installation einmalig mit `openssl rand -hex 32` einen Schlüssel. Trage den Wert als `ENCRYPTION_KEY` in `apps/web/.env` ein, bevor du einen API-Schlüssel speicherst. Bei einem Update den vorhandenen Wert beibehalten. Die Vorlage enthält bereits den Datenbankpfad.
 
 ```env
 # Datenbankpfad (relativ zum packages/db Verzeichnis)
@@ -145,12 +183,14 @@ DATABASE_URL="file:../../packages/db/dev.db"
 
 ### 4. Datenbank einrichten
 
+Bei bestehenden Installationen zuerst [Daten und Schlüssel sichern](docs/STUDIO.md#sichern-und-umziehen).
+
 ```bash
 pnpm db:generate
 pnpm db:push
 ```
 
-Der erste Befehl erzeugt den Prisma-Client. Der zweite erstellt die SQLite-Datei bei Bedarf und synchronisiert das Schema. Das Upgrade auf Prisma 7.10.1 ändert das Schema nicht. CLI, Client und libSQL-Adapter werden im Workspace gemeinsam versioniert.
+Der erste Befehl erzeugt den Prisma-Client. Der zweite erstellt die SQLite-Datei bei Bedarf und synchronisiert das Schema. Neu sind die Tabellen `draft_revisions`, `studio_assets`, `character_voices` und `book_terms`. In bestehenden Desktop-Installationen legt die App fehlende Tabellen bei Bedarf selbst an.
 
 ### 5. Entwicklungsserver starten
 
@@ -164,21 +204,12 @@ Die App ist unter `http://localhost:3001` erreichbar. Sie ist für den lokalen E
 
 ## KI-Konfiguration / AI Configuration
 
-Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere diesen in der App unter **Einstellungen** (`/settings`):
+1. Öffne **KI-Einstellungen** unter `/settings`. Speichere den OpenAI-API-Schlüssel für `https://api.openai.com/v1`. Bestehende und neue Bücher ohne eigenen Zugang nutzen die zentrale Verbindung.
+2. Forge lädt die freigeschalteten Modell-IDs über [List models](https://developers.openai.com/api/reference/resources/models/methods/list) und gruppiert bekannte Familien für Text, Bilder und Sprache. Die Liste enthält keine vollständige Auskunft über unterstützte Endpunkte. Modellzugriff, Organisation und Kontingent können die tatsächliche Nutzung begrenzen.
+3. Wähle ein Textmodell und speichere die Auswahl. Je nach Modell verwendet Forge die Responses API oder Chat Completions. **Modell testen** sendet eine kurze, möglicherweise kostenpflichtige Testfrage ohne Manuskript. Die Vorauswahl für Bilder und Vertonung wird auf dem Gerät gespeichert. Bei der Vertonung werden freigeschaltete GPT-Realtime-Mini-Modelle bevorzugt. Im Medienatelier kannst du sie pro Anfrage ändern.
+4. Über **Einstellungen** im Buch kannst du eine eigene Verbindung wählen oder die zentrale wieder aktivieren. Ein Wechsel der Anbieter-URL ohne neuen Schlüssel entfernt die bisherigen Zugangsdaten.
 
-1. **API Endpoint** -- URL des KI-Providers (z.B. `https://api.openai.com/v1` oder `http://localhost:11434/v1` für Ollama)
-2. **API Key** -- Dein API-Schlüssel
-3. **Modell** -- Klicke auf "Modelle laden" um verfügbare Modelle vom Endpunkt abzurufen, oder gib einen Modellnamen manuell ein
-
-### Unterstützte Provider
-
-| Provider | Endpoint-URL | Beispiel-Modelle |
-|----------|-------------|------------------|
-| OpenAI | `https://api.openai.com/v1` | gpt-4o, gpt-4o-mini |
-| Anthropic (via Proxy) | `https://api.anthropic.com/v1` | claude-3-5-sonnet |
-| Ollama (lokal) | `http://localhost:11434/v1` | llama3, mistral |
-| LM Studio (lokal) | `http://localhost:1234/v1` | beliebige GGUF-Modelle |
-| OpenRouter | `https://openrouter.ai/api/v1` | diverse Modelle |
+Beim Laden der Modellliste geht kein Manuskript an OpenAI. Die Verwendung von KI sendet die für die Funktion nötigen Inhalte an den eingestellten Anbieter und kann Kosten verursachen. [Funktionsumfang, Grenzen und Datenschutz](docs/STUDIO.md#openai-einrichten)
 
 ---
 
@@ -186,7 +217,7 @@ Die KI-Funktionen benötigen einen OpenAI-kompatiblen API-Endpunkt. Konfiguriere
 
 Wenn zwei Tabs dasselbe Kapitel bearbeiten, weist der Server das Speichern einer veralteten Fassung zurück. Lade deinen Text im Konflikthinweis herunter, bevor du die Seite aktualisierst. Das lokale Entwurfsangebot bleibt verfügbar, sofern der Browser das Speichern zulässt.
 
-Die KI-Antwort erscheint zuerst als Vorschau. Erst eine abgeschlossene Antwort wird am ursprünglichen Einfügepunkt übernommen, sofern sich der Text inzwischen nicht geändert hat. Bei einem Abbruch bleibt die bisherige Antwort in der Vorschau.
+Im Editor prüfst du eine KI-Antwort vor dem Einfügen. Ändert sich der Text während der Anfrage, verhindert der Editor das Ersetzen der ursprünglichen Stelle. Die gesonderte Stapelverarbeitung schreibt nach Bestätigung direkt in leere, unveränderte Kapitel.
 
 Die Buchvorschau lädt einen gemeinsamen Stand für PDF, EPUB und DOCX. Öffne sie nach Änderungen in einem anderen Tab erneut, um den aktuellen Stand zu exportieren.
 
@@ -207,7 +238,8 @@ Die Anleitung für Container steht in [DOCKER.md](DOCKER.md).
 | `pnpm test` | Lokale Tests inklusive Sicherheitsprüfungen, Editor und KI-Streams |
 | `pnpm test:integration` | Nach dem Build die Produktions-API mit isolierter SQLite-Datenbank und lokalem KI-Testserver prüfen |
 | `pnpm verify` | Build, Typprüfung, lokale Tests und API-Integrationstests |
-| `pnpm test:browser` | Nach dem Build den Editor und Exporte in Chromium testen |
+| `pnpm test:browser` | Nach dem Build Schreibabläufe, KI, Medien, Git und Exporte in Chromium testen |
+| `SCREENSHOTS_DIR=/tmp/forge-shots pnpm screenshots` | Nach dem Build Ansichten mit isolierten Testdaten aufnehmen |
 | `pnpm desktop:dev` | Electron mit dem lokalen Next.js-Entwicklungsserver starten |
 | `pnpm desktop:pack` | Anwendung für die aktuelle Plattform unter `dist-installers/` entpackt bereitstellen |
 | `pnpm desktop:dist` | Installationspakete für die aktuelle Plattform erzeugen |
@@ -299,10 +331,8 @@ Stelle sicher, dass `apps/web/.env` existiert und `DATABASE_URL` gesetzt ist. Si
 
 ---
 
-Erstellt mit Liebe für die Autoren von Morgen.
-
 ### Lokaler Zugriff und KI-Zugangsdaten
 
-Die Web-App ist für einen einzelnen lokalen Benutzer bestimmt. Entwicklung und Produktionsstart binden an Loopback; Docker veröffentlicht Port 3002 nur lokal. Öffne die Anwendung über `127.0.0.1` oder `localhost`. Nicht ins LAN oder Internet weiterleiten: Die lokale Host-/Origin-Prüfung ersetzt keine Anmeldung. Auch andere Programme auf demselben Rechner gehören zur lokalen Vertrauensgrenze.
+Die Web-App ist für einen einzelnen lokalen Benutzer bestimmt. Entwicklung und Produktionsstart binden an Loopback. Docker veröffentlicht Port 3002 nur lokal. Öffne die Anwendung über `127.0.0.1` oder `localhost`. Leite den Zugriff weder ins LAN noch ins Internet weiter. Die lokale Host-/Origin-Prüfung ersetzt keine Anmeldung. Auch andere Programme auf demselben Rechner gehören zur lokalen Vertrauensgrenze.
 
-KI-Schlüssel werden serverseitig verwendet. Speichere zuerst URL und Schlüssel, bevor du die Modellliste abrufst. Beim Ändern der Provider-URL ohne neuen Schlüssel wird der alte Schlüssel entfernt. HTTP ist nur für einen lokalen Loopback-Provider zulässig. Provider-Weiterleitungen werden nicht verfolgt.
+KI-Schlüssel werden serverseitig verwendet. Nach dem Speichern der Zugangsdaten ruft die App die Modellliste automatisch ab. Beim Ändern der Provider-URL ohne neuen Schlüssel wird der alte Schlüssel entfernt. HTTP ist nur für einen lokalen Loopback-Provider zulässig. Provider-Weiterleitungen werden nicht verfolgt.

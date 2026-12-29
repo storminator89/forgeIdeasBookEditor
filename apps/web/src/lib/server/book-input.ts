@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { speechVoices } from "../ai/model-catalog";
 
 const name = z.string().trim().min(1);
 const text = z.string().nullish();
@@ -27,6 +28,14 @@ export const characterInput = z.object({
   arc: text,
   notes: text,
   imageUrl: text,
+  voiceProfile: z
+    .object({
+      voice: z.string().refine((voice) => speechVoices("").includes(voice)),
+      speed: z.number().min(0.5).max(2),
+      instructions: z.string().max(900),
+    })
+    .strict()
+    .nullish(),
   relations: z
     .array(
       z.object({

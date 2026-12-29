@@ -1,3 +1,4 @@
+import { creditOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { plotInput } from "@/lib/server/book-input";
 import { deleteOrdered, savePlot } from "@/lib/server/book-writes";
@@ -48,7 +49,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId, plotId } = await params;
     const input = await readBody(request, plotInput.partial());
-    return savePlot(bookId, input, plotId);
+    return savePlot(bookId, input, plotId, creditOf(request));
   });
 }
 

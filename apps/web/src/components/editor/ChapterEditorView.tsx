@@ -1,4 +1,14 @@
 "use client";
+import ChapterStarter, { type LeadIn } from "./ChapterStarter";
+import GitHistory from "./GitHistory";
+import type { CommentFile } from "@/lib/docx-comments";
+import { GitBranch } from "lucide-react";
+import { useProviderUpdates } from "@/components/use-provider-updates";
+import AISetup from "@/components/AISetup";
+import MediaStudio from "@/components/MediaStudio";
+
+import { coverEdition } from "@/lib/library";
+import Muse from "@/components/Muse";
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
@@ -6,6 +16,9 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  PanelLeft,
+  NotebookPen,
+  PenLine,
   BookOpen,
   ChevronDown,
   LibraryBig,
@@ -48,10 +61,7 @@ import RichTextEditor, {
 } from "@/components/editor/RichTextEditor";
 import AdvancedAIPanel from "@/components/editor/AdvancedAIPanel";
 import { useI18n } from "@/components/locale-provider";
-import {
-  ReadingPreferences,
-  useReadingPreferences,
-} from "./ReadingPreferences";
+import { ReadingPreferences, useReadingPreferences } from "./ReadingPreferences";
 import { ModeToggle } from "@/components/mode-toggle";
 import { toast } from "sonner";
 import ChapterHistoryDialog from "@/components/editor/ChapterHistoryDialog";
@@ -63,6 +73,8 @@ import type { ChapterDraft } from "@/lib/chapter-history";
 import ChapterToolPanel from "./ChapterToolPanel";
 
 type AISettings = {
+  updatedAt?: Date | string;
+  inherited?: boolean;
   id: string;
   apiEndpoint: string;
   apiKey: string | null;
@@ -101,7 +113,8 @@ type ChapterPlotPoint = {
 };
 
 type Chapter = {
-  updatedAt: Date;
+  leadIn?: LeadIn;
+  updatedAt: Date | string;
   id: string;
   bookId: string;
   orderIndex: number;
@@ -167,17 +180,29 @@ export default function ChapterEditorView({
   const { t, intlLocale } = useI18n();
   const router = useRouter();
   const reading = useReadingPreferences();
+  const [rail, setRail] = useState(true);
+  const [showNotes, setShowNotes] = useState(false);
+  useEffect(() => {
+    try {
+      setRail(localStorage.getItem("forge-chapter-rail") !== "closed");
+    } catch {}
+  }, []);
   const [title, setTitle] = useState(chapter.title);
+  const [starter, showStarter] = useState(!chapter.wordCount && !chapter.content.replace(/<\/?p>|<br\s*\/?>/gi, "").trim());
   const [content, setContent] = useState(chapter.content);
   const [summary, setSummary] = useState(chapter.summary || "");
   const [notes, setNotes] = useState(chapter.notes || "");
   const [status, setStatus] = useState(chapter.status);
+  const [provider, setProvider] = useState(chapter.book.aiSettings);
+  useProviderUpdates<AISettings>(chapter.bookId, setProvider);
   const [isGenerating, setIsGenerating] = useState(false);
   const [streamedText, setStreamedText] = useState("");
   const abortControllerRef = useRef<AbortController | null>(null);
+  const muse = useRef<{ open: (question?: string) => void }>(null);
   const editorRef = useRef<RichTextEditorRef>(null);
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
+  const [proposal, setProposal] = useState<{ apply: () => boolean } | null>(null);
   const [generated, setGenerated] = useState(false);
   useEffect(() => () => abortControllerRef.current?.abort(), []);
 
@@ -188,9 +213,8 @@ export default function ChapterEditorView({
   const [selectedPlotPointIds, setSelectedPlotPointIds] = useState<string[]>(
     chapter.chapterPlotPoints.map((cp) => cp.plotPoint.id),
   );
-  const [selectedWorldElementIds, setSelectedWorldElementIds] = useState<
-    string[]
-  >([]);
+  const [selectedWorldElementIds, setSelectedWorldElementIds] = useState<string[]>([]);
+  const [includeChapters, setIncludeChapters] = useState(true);
   const [useSummaryAsPrompt, setUseSummaryAsPrompt] = useState(true);
   const [targetLength, setTargetLength] = useState("medium");
 
@@ -198,9 +222,9 @@ export default function ChapterEditorView({
   const [showAdvancedAI, setShowAdvancedAI] = useState(false);
 
   // Dynamic sliding reference drawers state
-  const [activeDrawer, setActiveDrawer] = useState<
-    "characters" | "plot" | "world" | null
-  >(null);
+  const [activeDrawer, setActiveDrawer] = useState<"characters" | "plot" | "world" | null>(
+    null,
+  );
   const [drawerSearchQuery, setDrawerSearchQuery] = useState("");
 
   // Reset drawer search when switching drawers
@@ -210,7 +234,9 @@ export default function ChapterEditorView({
 
   // Focus mode state
   const [isFocusMode, setIsFocusMode] = useState(false);
+  const [gitOpen, setGitOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [comments, setComments] = useState<CommentFile>();
   const [review, setReview] = useState<{
     session: EditorialSession;
     sourceId?: string;
@@ -240,8 +266,7 @@ export default function ChapterEditorView({
   // Find prev/next chapters
   const currentIndex = chapters.findIndex((c) => c.id === chapter.id);
   const prevChapter = currentIndex > 0 ? chapters[currentIndex - 1] : null;
-  const nextChapter =
-    currentIndex < chapters.length - 1 ? chapters[currentIndex + 1] : null;
+  const nextChapter = currentIndex < chapters.length - 1 ? chapters[currentIndex + 1] : null;
 
   const openReview = useCallback(
     (sourceId?: string) => {
@@ -266,16 +291,13 @@ export default function ChapterEditorView({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         review ||
+        gitOpen ||
         showHistory ||
         showChapterSwitcher ||
-        document.querySelector(".chapter-tool-panel:modal")
+        document.querySelector(".chapter-tool-panel:modal, .muse-panel")
       )
         return;
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "e"
-      ) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "e") {
         e.preventDefault();
         if (!e.repeat) openReview();
         return;
@@ -284,11 +306,7 @@ export default function ChapterEditorView({
         e.preventDefault();
         setShowChapterSwitcher(true);
       }
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "f"
-      ) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setIsFocusMode((focus) => !focus);
       }
@@ -305,10 +323,11 @@ export default function ChapterEditorView({
     // TipTap consumes Escape on the editable surface. Observe it before the editor.
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [isFocusMode, showHistory, showChapterSwitcher, review, openReview]);
+  }, [isFocusMode, gitOpen, showHistory, showChapterSwitcher, review, openReview]);
 
   const {
     saveChapter,
+    recordBoundary,
     isSaving,
     isDirty,
     saveError,
@@ -330,7 +349,7 @@ export default function ChapterEditorView({
       status: chapter.status,
     },
     initialWordCount: chapter.wordCount,
-    initialVersion: chapter.updatedAt.toISOString(),
+    initialVersion: new Date(chapter.updatedAt).toISOString(),
     onRestore: applyDraft,
   });
 
@@ -356,6 +375,18 @@ export default function ChapterEditorView({
     router.push(href as Route);
     return true;
   };
+  const openGit = async () => {
+    if (isGenerating || recovery || !(await saveChapter())) {
+      toast.error(
+        t({
+          de: "Speichere zuerst deine Änderungen und beende laufende Entwürfe.",
+          en: "Save your changes and finish generating drafts first.",
+        }),
+      );
+      return;
+    }
+    setGitOpen(true);
+  };
   const downloadChapter = () => {
     const blob = new Blob([`${title}\n\n${manuscriptText(content)}\n`], {
       type: "text/plain;charset=utf-8",
@@ -367,12 +398,8 @@ export default function ChapterEditorView({
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const followSavedLink = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    href: string,
-  ) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
+  const followSavedLink = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     void navigateTo(href);
   };
@@ -385,7 +412,9 @@ export default function ChapterEditorView({
     )
       return;
     const insert = editorRef.current?.beginInsertion();
-    if (!insert) return;
+    const context = editorRef.current?.capture();
+    if (!insert || !context) return;
+    setProposal(null);
     setIsGenerating(true);
     setGenerated(false);
     setStreamedText("");
@@ -401,15 +430,14 @@ export default function ChapterEditorView({
         body: JSON.stringify({
           prompt: aiPrompt,
           chapterId: chapter.id,
-          characterIds:
-            selectedCharacterIds.length > 0 ? selectedCharacterIds : undefined,
-          plotPointIds:
-            selectedPlotPointIds.length > 0 ? selectedPlotPointIds : undefined,
-          worldElementIds:
-            selectedWorldElementIds.length > 0
-              ? selectedWorldElementIds
-              : undefined,
-          useSummaryAsPrompt: useSummaryAsPrompt && !aiPrompt.trim(),
+          characterIds: selectedCharacterIds,
+          plotPointIds: selectedPlotPointIds,
+          worldElementIds: selectedWorldElementIds,
+          useSummaryAsPrompt,
+          includeChapters,
+          chapterSummary: useSummaryAsPrompt ? summary : undefined,
+          precedingText: (context.before + context.selection).slice(-4500),
+          followingText: context.after,
           targetLength,
           stream: true,
         }),
@@ -420,23 +448,13 @@ export default function ChapterEditorView({
         partial += token;
         setStreamedText(partial);
       });
-      if (!insert(html)) {
-        toast.error(
-          t({
-            de: "Das Kapitel wurde während der Generierung geändert. Die Antwort steht in der Vorschau.",
-            en: "The chapter changed during generation. The answer is available in the preview.",
-          }),
-        );
-        setStreamedText(manuscriptText(html));
-        return;
-      }
-      setStreamedText("");
-      setGenerated(true);
+      if (abortController.signal.aborted) return;
+      setStreamedText(manuscriptText(html));
+      setProposal({ apply: () => insert(html) });
     } catch {
+      setStreamedText("");
       if (abortController.signal.aborted) {
-        toast.info(
-          t({ de: "Generierung gestoppt.", en: "Generation stopped." }),
-        );
+        toast.info(t({ de: "Generierung gestoppt.", en: "Generation stopped." }));
       } else {
         toast.error(
           t({
@@ -456,9 +474,9 @@ export default function ChapterEditorView({
   };
 
   const handleAdvancedAIInsert = (text: string) => {
-    const spacer = content.trim() ? "<p><br></p>" : "";
-    setContent(content + spacer + text);
-    setShowAdvancedAI(false);
+    const target = editorRef.current?.capture();
+    const answer = manuscriptText(text);
+    if (answer && target?.apply(answer, false)) setShowAdvancedAI(false);
   };
 
   const handleDelete = async () => {
@@ -474,12 +492,9 @@ export default function ChapterEditorView({
     }
 
     try {
-      const response = await fetch(
-        `/api/books/${chapter.bookId}/chapters/${chapter.id}`,
-        {
-          method: "DELETE",
-        },
-      );
+      const response = await fetch(`/api/books/${chapter.bookId}/chapters/${chapter.id}`, {
+        method: "DELETE",
+      });
       if (!response.ok) throw new Error("Delete failed");
       router.push(`/books/${chapter.bookId}` as Route);
     } catch (error) {
@@ -505,11 +520,72 @@ export default function ChapterEditorView({
     <div
       data-font={reading.values.font}
       data-width={reading.values.width}
-      style={
-        { "--reading-size": `${reading.values.size}px` } as React.CSSProperties
-      }
+      style={{ "--reading-size": `${reading.values.size}px` } as React.CSSProperties}
       className={`chapter-writing-view flex h-full min-h-0 transition-all duration-500 relative ${isFocusMode ? "chapter-focus-mode bg-background" : "bg-background/10"}`}
     >
+      {rail && !isFocusMode && !showAIPanel && !showAdvancedAI && !activeDrawer && (
+        <aside className="writing-rail">
+          <Link
+            href={`/books/${chapter.bookId}` as Route}
+            onClick={(e) => followSavedLink(e, `/books/${chapter.bookId}`)}
+            className="rail-art"
+            data-edition={coverEdition(chapter.book.title, chapter.book.genre)}
+          >
+            <span>
+              <ArrowLeft size={14} />
+              {t({ de: "Zum Buch", en: "Book overview" })}
+            </span>
+            <strong>{chapter.book.title}</strong>
+          </Link>
+          <div className="rail-tabs">
+            <button aria-pressed={!showNotes} onClick={() => setShowNotes(false)}>
+              <List size={15} />
+              {t({ de: "Kapitel", en: "Chapters" })}
+            </button>
+            <button aria-pressed={showNotes} onClick={() => setShowNotes(true)}>
+              <NotebookPen size={15} />
+              {t({ de: "Notizen", en: "Notes" })}
+            </button>
+          </div>
+          {showNotes ? (
+            <label>
+              {t({ de: "Kapitelnotizen", en: "Chapter notes" })}
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t({ de: "Ideen für diese Szene …", en: "Ideas for this scene …" })}
+              />
+            </label>
+          ) : (
+            <nav aria-label={t({ de: "Manuskript", en: "Manuscript" })}>
+              {chapters.map((c) => (
+                <Link
+                  key={c.id}
+                  aria-current={c.id === chapter.id ? "page" : undefined}
+                  href={`/books/${chapter.bookId}/chapter/${c.id}` as Route}
+                  onClick={(e) =>
+                    followSavedLink(e, `/books/${chapter.bookId}/chapter/${c.id}`)
+                  }
+                >
+                  <small>{String(c.orderIndex + 1).padStart(2, "0")}</small>
+                  <span>
+                    {(c.id === chapter.id ? title : c.title) ||
+                      t({ de: "Ohne Titel", en: "Untitled" })}
+                  </span>
+                </Link>
+              ))}
+            </nav>
+          )}
+          <button className="rail-history" onClick={openGit}>
+            <GitBranch size={16} />
+            {t({ de: "Versionsverlauf", en: "Version history" })}
+          </button>
+          <button className="rail-review" onClick={() => openReview()}>
+            <BookOpenCheck size={17} />
+            {t({ de: "Text prüfen", en: "Review text" })}
+          </button>
+        </aside>
+      )}
       {/* Main Editor */}
       <div className="chapter-writing-main flex-1 min-w-0 min-h-0 flex flex-col relative z-10">
         {/* Header - Hidden in Focus Mode */}
@@ -533,9 +609,7 @@ export default function ChapterEditorView({
             </Link>
             <Link
               href={`/books/${chapter.bookId}` as Route}
-              onClick={(event) =>
-                followSavedLink(event, `/books/${chapter.bookId}`)
-              }
+              onClick={(event) => followSavedLink(event, `/books/${chapter.bookId}`)}
               className="flex items-center gap-2.5 text-xs font-sans font-bold text-muted-foreground hover:text-primary transition-colors group"
             >
               <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
@@ -545,7 +619,8 @@ export default function ChapterEditorView({
             <button
               onClick={() => setShowChapterSwitcher(true)}
               className="text-xs font-sans font-semibold text-muted-foreground hover:text-foreground rounded-lg px-2 py-1"
-              aria-label={t({ de: "Kapitel wechseln", en: "Switch chapter" })}
+              aria-label={t({de:"Kapitel {{number}} wechseln",en:"Chapter {{number}} · Switch chapter"},{number:chapter.orderIndex+1})}
+              aria-keyshortcuts="Control+K Meta+K"
               title={t({
                 de: "Kapitel wechseln (Strg/⌘ + K)",
                 en: "Switch chapter (Ctrl/⌘ + K)",
@@ -553,6 +628,19 @@ export default function ChapterEditorView({
             >
               {t({ de: "Kapitel", en: "Chapter" })} {chapter.orderIndex + 1}
               <ChevronDown size={14} />
+            </button>
+            <button
+              className="rail-trigger"
+              aria-pressed={rail}
+              title={t({ de: "Seitenleiste", en: "Sidebar" })}
+              onClick={() => {
+                try {
+                  localStorage.setItem("forge-chapter-rail", rail ? "closed" : "open");
+                } catch {}
+                setRail(!rail);
+              }}
+            >
+              <PanelLeft size={17} />
             </button>
           </div>
 
@@ -596,8 +684,49 @@ export default function ChapterEditorView({
                 {t({ de: "Speichern", en: "Save" })}
               </span>
             </Button>
+            <MediaStudio
+              compact
+              bookId={chapter.bookId}
+              context={() => {
+                const target = editorRef.current?.capture();
+                const text = target?.selection || manuscriptText(content) || summary;
+                return {
+                  area: "chapter",
+                  title,
+                  source: chapter.id,
+                  text,
+                  description: [
+                    chapter.book.genre,
+                    chapter.book.writingStyle,
+                    summary,
+                    target?.selection ||
+                      [target?.before.slice(-1400), target?.after].filter(Boolean).join(" ") ||
+                      text,
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                  apply: target?.illustrate,
+                };
+              }}
+            />
+            <Muse
+              ref={muse}
+              key={chapter.id}
+              area="editor"
+              bookId={chapter.bookId}
+              chapterId={chapter.id}
+              capture={() => editorRef.current?.capture() ?? null}
+              onNote={(text) => {
+                const value = [notes, text].filter(Boolean).join("\n\n");
+                recordBoundary({ title, content, summary, notes: value, status }, "ai");
+                setShowNotes(true);
+                setNotes(value);
+                toast.success(t({ de: "Notiz ergänzt", en: "Note added" }));
+              }}
+            />
             <Button
               id="chapter-assistant-trigger"
+              title={t({ de: "Text generieren", en: "Generate text" })}
               aria-pressed={showAIPanel}
               variant={showAIPanel ? "default" : "outline"}
               size="sm"
@@ -612,13 +741,14 @@ export default function ChapterEditorView({
               }}
               className="rounded-xl h-9.5 text-xs font-semibold px-4 border-border/40"
             >
-              <Sparkles className="h-4 w-4 text-chart-1" />
+              <PenLine className="h-4 w-4 text-chart-1" />
               <span className="ml-2 hidden sm:inline">
-                {t({ de: "KI-Assistent", en: "AI Assistant" })}
+                {t({ de: "Generator", en: "Generator" })}
               </span>
             </Button>
             <Button
               id="chapter-tools-trigger"
+              title={t({ de: "KI-Werkzeuge", en: "AI tools" })}
               aria-pressed={showAdvancedAI}
               variant={showAdvancedAI ? "default" : "outline"}
               size="sm"
@@ -653,9 +783,7 @@ export default function ChapterEditorView({
               className="rounded-xl h-9.5 text-xs font-semibold px-4 border-border/40 hover:bg-secondary/45"
             >
               <Maximize2 className="h-4 w-4 text-muted-foreground" />
-              <span className="ml-2 hidden sm:inline">
-                {t({ de: "Fokus", en: "Focus" })}
-              </span>
+              <span className="ml-2 hidden sm:inline">{t({ de: "Fokus", en: "Focus" })}</span>
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -663,17 +791,12 @@ export default function ChapterEditorView({
                 className="reference-button"
                 aria-label={t({ de: "Referenzen", en: "References" })}
               >
-                <BookOpen size={17} />{" "}
-                <span>{t({ de: "Referenzen", en: "References" })}</span>
+                <BookOpen size={17} /> <span>{t({ de: "Referenzen", en: "References" })}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 {(
                   [
-                    [
-                      "characters",
-                      Users,
-                      t({ de: "Charaktere", en: "Characters" }),
-                    ],
+                    ["characters", Users, t({ de: "Charaktere", en: "Characters" })],
                     ["plot", Map, t({ de: "Handlung", en: "Plot" })],
                     ["world", Globe, t({ de: "Welt", en: "World" })],
                   ] as const
@@ -711,6 +834,10 @@ export default function ChapterEditorView({
                 <DropdownMenuItem onClick={() => openReview()}>
                   <BookOpenCheck className="h-4 w-4 mr-2" />
                   {t({ de: "Lektorat", en: "Review" })}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={openGit}>
+                  <GitBranch className="h-4 w-4 mr-2" />
+                  {t({ de: "Versionsverlauf", en: "Version history" })}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowHistory(true)}>
                   <History className="h-4 w-4 mr-2" />
@@ -777,9 +904,7 @@ export default function ChapterEditorView({
         <div className="chapter-writing-scroll flex-1 min-h-0 overflow-auto p-4 md:p-8">
           <div
             className={`chapter-writing-sheet max-w-3xl mx-auto space-y-8 p-5 sm:p-8 md:p-12 rounded-3xl transition-all duration-500 ${
-              isFocusMode
-                ? "max-w-2xl mt-4"
-                : "bg-card border border-border/30 shadow-md"
+              isFocusMode ? "max-w-2xl mt-4" : "bg-card border border-border/30 shadow-md"
             }  relative`}
           >
             <div className="eyebrow chapter-number">
@@ -797,19 +922,38 @@ export default function ChapterEditorView({
             {/* Content Editor - TipTap Rich Text */}
             <div className="chapter-body">
               <RichTextEditor
+                chapterId={chapter.id}
                 ref={editorRef}
                 content={content}
-                onChange={setContent}
+                onChange={(next, origin) => {
+                  if (origin === "ai")
+                    recordBoundary({ title, content: next, summary, notes, status }, "ai");
+                  if (starter) showStarter(false);
+                  setContent(next);
+                }}
                 placeholder={t({
                   de: "Beginne mit dem Schreiben...",
                   en: "Start writing...",
                 })}
-                bookId={chapter.bookId}
+                askMuse={(prompt) => muse.current?.open(prompt)}
                 hideToolbar={isFocusMode}
-                className={
-                  isFocusMode ? "border-none bg-transparent" : undefined
-                }
+                className={isFocusMode ? "border-none bg-transparent" : undefined}
               />
+              {starter && !isFocusMode && !recovery && !stats.wordCount && content === chapter.content && (
+                <ChapterStarter
+                  edition={coverEdition(chapter.book.title, chapter.book.genre)}
+                  previous={chapter.leadIn}
+                  title={title}
+                  summary={summary}
+                  characters={chapter.chapterCharacters.map(({ character }) => character.name)}
+                  plot={chapter.chapterPlotPoints.map(({ plotPoint }) => plotPoint.title)}
+                  start={() => {
+                    showStarter(false);
+                    editorRef.current?.focus();
+                  }}
+                  ask={(prompt) => muse.current?.open(prompt)}
+                />
+              )}
             </div>
 
             {/* Summary - Hidden in Focus Mode */}
@@ -872,10 +1016,7 @@ export default function ChapterEditorView({
           }`}
         >
           <div className="flex items-center gap-5 text-[11px] text-muted-foreground overflow-x-auto hide-scrollbar font-sans">
-            <div
-              className="flex items-center gap-1.5"
-              title={t({ de: "Wörter", en: "Words" })}
-            >
+            <div className="flex items-center gap-1.5" title={t({ de: "Wörter", en: "Words" })}>
               <span className="font-bold text-foreground">
                 {stats.wordCount.toLocaleString(intlLocale)}
               </span>{" "}
@@ -902,9 +1043,7 @@ export default function ChapterEditorView({
                 en: "Estimated reading time",
               })}
             >
-              <span className="font-bold text-foreground">
-                ~{stats.readingTime}
-              </span>{" "}
+              <span className="font-bold text-foreground">~{stats.readingTime}</span>{" "}
               {t({ de: "Min.", en: "min" })}
             </div>
             <div className="hidden sm:block h-3 w-px bg-border/40" />
@@ -912,9 +1051,7 @@ export default function ChapterEditorView({
               className="hidden sm:flex items-center gap-1.5"
               title={t({ de: "Absätze", en: "Paragraphs" })}
             >
-              <span className="font-bold text-foreground">
-                {stats.paragraphCount}
-              </span>{" "}
+              <span className="font-bold text-foreground">{stats.paragraphCount}</span>{" "}
               {t({ de: "Absätze", en: "Paragraphs" })}
             </div>
 
@@ -927,15 +1064,9 @@ export default function ChapterEditorView({
               className="bg-background border border-border/45 rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider focus:outline-none focus:border-primary/50 shadow-sm"
             >
               <option value="draft">{t({ de: "Entwurf", en: "Draft" })}</option>
-              <option value="in_progress">
-                {t({ de: "In Arbeit", en: "In progress" })}
-              </option>
-              <option value="review">
-                {t({ de: "Review", en: "Review" })}
-              </option>
-              <option value="completed">
-                {t({ de: "Fertig", en: "Completed" })}
-              </option>
+              <option value="in_progress">{t({ de: "In Arbeit", en: "In progress" })}</option>
+              <option value="review">{t({ de: "Review", en: "Review" })}</option>
+              <option value="completed">{t({ de: "Fertig", en: "Completed" })}</option>
             </select>
           </div>
 
@@ -953,14 +1084,9 @@ export default function ChapterEditorView({
             </button>
             {prevChapter && (
               <Link
-                href={
-                  `/books/${chapter.bookId}/chapter/${prevChapter.id}` as Route
-                }
+                href={`/books/${chapter.bookId}/chapter/${prevChapter.id}` as Route}
                 onClick={(event) =>
-                  followSavedLink(
-                    event,
-                    `/books/${chapter.bookId}/chapter/${prevChapter.id}`,
-                  )
+                  followSavedLink(event, `/books/${chapter.bookId}/chapter/${prevChapter.id}`)
                 }
               >
                 <ChevronLeft className="h-4 w-4 mr-1 text-muted-foreground" />
@@ -969,14 +1095,9 @@ export default function ChapterEditorView({
             )}
             {nextChapter && (
               <Link
-                href={
-                  `/books/${chapter.bookId}/chapter/${nextChapter.id}` as Route
-                }
+                href={`/books/${chapter.bookId}/chapter/${nextChapter.id}` as Route}
                 onClick={(event) =>
-                  followSavedLink(
-                    event,
-                    `/books/${chapter.bookId}/chapter/${nextChapter.id}`,
-                  )
+                  followSavedLink(event, `/books/${chapter.bookId}/chapter/${nextChapter.id}`)
                 }
               >
                 {t({ de: "Nächstes", en: "Next" })}
@@ -989,8 +1110,7 @@ export default function ChapterEditorView({
         {isFocusMode && (
           <div className="chapter-focus-bar">
             <span>
-              {stats.wordCount.toLocaleString(intlLocale)}{" "}
-              {t({ de: "Wörter", en: "words" })}
+              {stats.wordCount.toLocaleString(intlLocale)} {t({ de: "Wörter", en: "words" })}
             </span>
             <span className="text-xs" role="status" data-error={saveError}>
               {isSaving
@@ -1003,11 +1123,7 @@ export default function ChapterEditorView({
             </span>
             <ReadingPreferences {...reading} />
             {saveError && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void saveChapter()}
-              >
+              <Button size="sm" variant="ghost" onClick={() => void saveChapter()}>
                 {t({ de: "Erneut versuchen", en: "Retry" })}
               </Button>
             )}
@@ -1033,10 +1149,39 @@ export default function ChapterEditorView({
           bookId={chapter.bookId}
           chapterId={chapter.id}
           session={review.session}
+          feedback={{
+            file: comments,
+            update: setComments,
+            append: (value) => {
+              setNotes((previous) => [previous, value].filter(Boolean).join("\n\n"));
+              toast.success(t({ de: "Notiz ergänzt", en: "Note added" }));
+            },
+          }}
+          onSelectSentence={(from, to, prompt) => {
+            setReview(null);
+            // Wait until the modal releases its focus trap before moving the editor selection.
+            requestAnimationFrame(() => {
+              if (!review.session.select(from, to, !prompt)) {
+                toast.error(t({
+                  de: "Der Text hat sich geändert. Öffne das Lektorat erneut.",
+                  en: "The text changed. Reopen review.",
+                }));
+                return;
+              }
+              if (prompt) muse.current?.open(prompt);
+            });
+          }}
           initialSource={review.sourceId}
           payload={{ title, content, summary, notes, status }}
           disabled={isGenerating || !!recovery || isSaving}
           onClose={() => setReview(null)}
+        />
+      )}
+      {gitOpen && (
+        <GitHistory
+          bookId={chapter.bookId}
+          chapterId={chapter.id}
+          close={() => setGitOpen(false)}
         />
       )}
       {showHistory && (
@@ -1045,7 +1190,10 @@ export default function ChapterEditorView({
           chapterId={chapter.id}
           payload={{ title, content, summary, notes, status }}
           disabled={isGenerating || !!recovery}
-          onRestore={applyDraft}
+          onRestore={(draft) => {
+            recordBoundary(draft, "restore");
+            applyDraft(draft);
+          }}
           onCompare={openReview}
           onClose={() => setShowHistory(false)}
         />
@@ -1054,9 +1202,7 @@ export default function ChapterEditorView({
         <ChapterSwitcher
           chapters={chapters}
           currentId={chapter.id}
-          onSelect={(id) =>
-            navigateTo(`/books/${chapter.bookId}/chapter/${id}`)
-          }
+          onSelect={(id) => navigateTo(`/books/${chapter.bookId}/chapter/${id}`)}
           onClose={() => setShowChapterSwitcher(false)}
         />
       )}
@@ -1088,7 +1234,7 @@ export default function ChapterEditorView({
             bookId={chapter.bookId}
             chapterId={chapter.id}
             chapterTitle={title}
-            chapterSummary={summary}
+            provider={provider}
             currentContent={content}
             onInsertText={handleAdvancedAIInsert}
           />
@@ -1120,6 +1266,33 @@ export default function ChapterEditorView({
           </div>
 
           <div className="flex-1 overflow-auto p-5 space-y-5">
+            <div className="generator-notice">
+              {provider?.apiKey ? (
+                t({
+                  de: "Muse verwendet Buchdaten, den Text am Cursor und deine Auswahl.",
+                  en: "Uses book details, text near the cursor and the entries you select.",
+                })
+              ) : (
+                <AISetup bookId={provider?.inherited === false ? chapter.bookId : undefined} />
+              )}
+            </div>
+            <label className="flex items-start gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-1 accent-primary"
+                checked={includeChapters}
+                onChange={(e) => setIncludeChapters(e.target.checked)}
+              />
+              <span>
+                {t({ de: "Andere Kapitel einbeziehen", en: "Include other chapters" })}
+                <small className="mt-1 block text-muted-foreground">
+                  {t({
+                    de: "Frühere Textauszüge und Zusammenfassungen, einschließlich der weiteren Planung.",
+                    en: "Earlier excerpts and summaries, including upcoming plans.",
+                  })}
+                </small>
+              </span>
+            </label>
             {/* Summary as Context Option */}
             {summary && (
               <Card className="border border-border/40 bg-background/35 rounded-xl overflow-hidden shadow-inner">
@@ -1140,9 +1313,7 @@ export default function ChapterEditorView({
                   </label>
                   {useSummaryAsPrompt && (
                     <p className="text-[11px] font-sans text-muted-foreground mt-2 pl-6.5 leading-relaxed bg-secondary/20 p-2 rounded-lg">
-                      {summary.length > 100
-                        ? summary.substring(0, 100) + "..."
-                        : summary}
+                      {summary.length > 100 ? summary.substring(0, 100) + "..." : summary}
                     </p>
                   )}
                 </CardContent>
@@ -1183,23 +1354,16 @@ export default function ChapterEditorView({
                           checked={selectedCharacterIds.includes(char.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedCharacterIds([
-                                ...selectedCharacterIds,
-                                char.id,
-                              ]);
+                              setSelectedCharacterIds([...selectedCharacterIds, char.id]);
                             } else {
                               setSelectedCharacterIds(
-                                selectedCharacterIds.filter(
-                                  (id) => id !== char.id,
-                                ),
+                                selectedCharacterIds.filter((id) => id !== char.id),
                               );
                             }
                           }}
                           className="rounded border-border text-primary focus:ring-primary h-4 w-4 cursor-pointer"
                         />
-                        <span className="font-semibold text-foreground">
-                          {char.name}
-                        </span>
+                        <span className="font-semibold text-foreground">{char.name}</span>
                         <span className="text-muted-foreground ml-auto text-[9px] uppercase tracking-wide font-medium">
                           {char.role}
                         </span>
@@ -1244,15 +1408,10 @@ export default function ChapterEditorView({
                           checked={selectedPlotPointIds.includes(pp.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedPlotPointIds([
-                                ...selectedPlotPointIds,
-                                pp.id,
-                              ]);
+                              setSelectedPlotPointIds([...selectedPlotPointIds, pp.id]);
                             } else {
                               setSelectedPlotPointIds(
-                                selectedPlotPointIds.filter(
-                                  (id) => id !== pp.id,
-                                ),
+                                selectedPlotPointIds.filter((id) => id !== pp.id),
                               );
                             }
                           }}
@@ -1305,23 +1464,16 @@ export default function ChapterEditorView({
                           checked={selectedWorldElementIds.includes(we.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedWorldElementIds([
-                                ...selectedWorldElementIds,
-                                we.id,
-                              ]);
+                              setSelectedWorldElementIds([...selectedWorldElementIds, we.id]);
                             } else {
                               setSelectedWorldElementIds(
-                                selectedWorldElementIds.filter(
-                                  (id) => id !== we.id,
-                                ),
+                                selectedWorldElementIds.filter((id) => id !== we.id),
                               );
                             }
                           }}
                           className="rounded border-border text-primary focus:ring-primary h-4 w-4 cursor-pointer"
                         />
-                        <span className="font-semibold text-foreground">
-                          {we.name}
-                        </span>
+                        <span className="font-semibold text-foreground">{we.name}</span>
                         <span className="text-muted-foreground ml-auto text-[9px] uppercase tracking-wide font-medium">
                           {we.type}
                         </span>
@@ -1367,8 +1519,7 @@ export default function ChapterEditorView({
             {/* AI Prompt */}
             <div className="space-y-2.5 pt-4 border-t border-border/30">
               <label className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
-                {t({ de: "Prompt", en: "Prompt" })}{" "}
-                {promptSuffix ? ` ${promptSuffix}` : ""}
+                {t({ de: "Prompt", en: "Prompt" })} {promptSuffix ? ` ${promptSuffix}` : ""}
               </label>
               <textarea
                 value={aiPrompt}
@@ -1401,7 +1552,7 @@ export default function ChapterEditorView({
                   disabled={
                     !!recovery ||
                     (!aiPrompt.trim() && !(useSummaryAsPrompt && summary)) ||
-                    !chapter.book.aiSettings?.apiKey
+                    !provider?.apiKey
                   }
                   className="w-full rounded-xl h-10.5 font-semibold text-xs bg-primary text-primary-foreground shadow-md"
                 >
@@ -1413,32 +1564,54 @@ export default function ChapterEditorView({
                   {t({ de: "Text generieren", en: "Generate text" })}
                 </Button>
               )}
-              {!chapter.book.aiSettings?.apiKey && (
-                <p className="text-[10px] text-yellow-600 dark:text-yellow-500 font-sans leading-relaxed text-center bg-yellow-500/5 p-2.5 rounded-lg border border-yellow-500/25 mt-2">
-                  ⚠️{" "}
-                  {t({
-                    de: "Bitte konfiguriere zuerst die KI-Einstellungen im Buch.",
-                    en: "Please configure the AI settings for this book first.",
-                  })}
-                </p>
-              )}
             </div>
 
             {/* Generated Text or Streaming Preview */}
             {streamedText && (
               <div className="space-y-2.5 pt-4 border-t border-border/30">
-                <label className="text-xs font-bold tracking-wider uppercase text-muted-foreground animate-pulse">
+                <label className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
                   {t({
                     de: "Vorschau der KI-Antwort",
                     en: "AI response preview",
                   })}
                 </label>
-                <div className="p-4 rounded-xl border border-border/40 bg-secondary/25 text-xs font-sans leading-relaxed max-h-40 overflow-auto whitespace-pre-wrap shadow-inner text-muted-foreground">
+                <div className="generation-text">
                   {streamedText}
                   {isGenerating && (
                     <span className="inline-block w-2.5 h-4 ml-0.5 bg-primary animate-pulse" />
                   )}
                 </div>
+                {proposal && !isGenerating && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      onClick={() => {
+                        if (!proposal.apply()) {
+                          toast.error(
+                            t({
+                              de: "Der Text hat sich geändert. Die Vorschau bleibt erhalten.",
+                              en: "The text changed. The preview is still available.",
+                            }),
+                          );
+                          return;
+                        }
+                        setGenerated(true);
+                        setProposal(null);
+                        setStreamedText("");
+                      }}
+                    >
+                      {t({ de: "Am Cursor einfügen", en: "Insert at cursor" })}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setProposal(null);
+                        setStreamedText("");
+                      }}
+                    >
+                      {t({ de: "Verwerfen", en: "Discard" })}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1531,15 +1704,9 @@ export default function ChapterEditorView({
                 {allCharacters
                   .filter(
                     (c) =>
-                      c.name
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      c.role
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      c.description
-                        ?.toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()),
+                      c.name.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      c.role.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      c.description?.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                   )
                   .map((char) => (
                     <div
@@ -1560,9 +1727,7 @@ export default function ChapterEditorView({
                           </div>
                         )}
                         <div>
-                          <h3 className="font-bold text-sm text-foreground">
-                            {char.name}
-                          </h3>
+                          <h3 className="font-bold text-sm text-foreground">{char.name}</h3>
                           <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
                             {char.role}
                           </span>
@@ -1612,9 +1777,7 @@ export default function ChapterEditorView({
                     </div>
                   ))}
                 {allCharacters.filter((c) =>
-                  c.name
-                    .toLowerCase()
-                    .includes(drawerSearchQuery.toLowerCase()),
+                  c.name.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                 ).length === 0 && (
                   <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
                     {t({
@@ -1632,15 +1795,9 @@ export default function ChapterEditorView({
                 {allPlotPoints
                   .filter(
                     (p) =>
-                      p.title
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      p.type
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      p.description
-                        ?.toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()),
+                      p.title.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      p.type.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      p.description?.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                   )
                   .map((plot) => (
                     <div
@@ -1649,9 +1806,7 @@ export default function ChapterEditorView({
                     >
                       <div className="book-binding-line" />
                       <div className="pl-3">
-                        <h3 className="font-bold text-sm text-foreground">
-                          {plot.title}
-                        </h3>
+                        <h3 className="font-bold text-sm text-foreground">{plot.title}</h3>
                         <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
                           {plot.type}
                         </span>
@@ -1664,9 +1819,7 @@ export default function ChapterEditorView({
                     </div>
                   ))}
                 {allPlotPoints.filter((p) =>
-                  p.title
-                    .toLowerCase()
-                    .includes(drawerSearchQuery.toLowerCase()),
+                  p.title.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                 ).length === 0 && (
                   <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
                     {t({
@@ -1684,15 +1837,9 @@ export default function ChapterEditorView({
                 {allWorldElements
                   .filter(
                     (w) =>
-                      w.name
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      w.type
-                        .toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()) ||
-                      w.description
-                        ?.toLowerCase()
-                        .includes(drawerSearchQuery.toLowerCase()),
+                      w.name.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      w.type.toLowerCase().includes(drawerSearchQuery.toLowerCase()) ||
+                      w.description?.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                   )
                   .map((elem) => (
                     <div
@@ -1713,9 +1860,7 @@ export default function ChapterEditorView({
                           </div>
                         )}
                         <div>
-                          <h3 className="font-bold text-sm text-foreground">
-                            {elem.name}
-                          </h3>
+                          <h3 className="font-bold text-sm text-foreground">{elem.name}</h3>
                           <span className="text-[9px] uppercase tracking-wider font-semibold text-primary">
                             {elem.type}
                           </span>
@@ -1729,9 +1874,7 @@ export default function ChapterEditorView({
                     </div>
                   ))}
                 {allWorldElements.filter((w) =>
-                  w.name
-                    .toLowerCase()
-                    .includes(drawerSearchQuery.toLowerCase()),
+                  w.name.toLowerCase().includes(drawerSearchQuery.toLowerCase()),
                 ).length === 0 && (
                   <span className="text-xs text-muted-foreground text-center block py-8 font-sans">
                     {t({

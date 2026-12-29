@@ -26,6 +26,12 @@ Die App ist ein lokales Einzelplatzwerkzeug ohne Benutzeranmeldung. Nicht über 
 docker compose build
 ```
 
+Nur falls der Build ein zusätzliches CA-Zertifikat benötigt, etwa hinter einem TLS-Proxy, bindest du es für die Paketinstallation als BuildKit-Secret ein. Es gelangt nicht in das fertige Image.
+
+```bash
+docker build --secret id=build-ca,src=/pfad/zur/ca.pem -f docker/Dockerfile -t forge-studio:local .
+```
+
 ### Umgebungsvariablen
 
 | Variable | Pflicht | Beschreibung | Standardwert |
@@ -40,8 +46,8 @@ docker compose build
 
 | Volume | Container-Pfad | Zweck |
 |--------|---------------|-------|
-| `app-data` | `/app/data` | SQLite-Datenbank |
-| `app-uploads` | `/app/public/uploads` | Hochgeladene Bilder |
+| `app-data` | `/app/data` | SQLite-Datenbank und lokale Git-Verläufe |
+| `app-uploads` | `/app/public/uploads` | Hochgeladene und erzeugte Bilder sowie Vertonungen |
 
 ### Befehle
 
@@ -125,7 +131,7 @@ docker compose build
 
 | Volume | Container Path | Purpose |
 |--------|---------------|---------|
-| `app-data` | `/app/data` | SQLite database |
+| `app-data` | `/app/data` | SQLite database and local Git repositories |
 | `app-uploads` | `/app/public/uploads` | User-uploaded images |
 
 ### Commands

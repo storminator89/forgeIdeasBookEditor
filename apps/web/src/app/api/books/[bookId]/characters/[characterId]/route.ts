@@ -1,3 +1,5 @@
+import { ensureStudioTables, voiceFields } from "@/lib/server/studio-schema";
+import { creditOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { characterInput } from "@/lib/server/book-input";
 import { editBook, saveCharacter } from "@/lib/server/book-writes";
@@ -12,10 +14,12 @@ type RouteContext = {
 export async function GET(_request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId, characterId } = await params;
+    await ensureStudioTables();
 
     return prisma.character.findUniqueOrThrow({
       where: { id: characterId, bookId },
       include: {
+        voiceProfile: voiceFields,
         relationsFrom: {
           include: {
             relatedCharacter: {
@@ -71,16 +75,14 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId, characterId } = await params;
     const input = await readBody(request, characterInput.partial());
-    return saveCharacter(bookId, input, characterId);
+    return saveCharacter(bookId, input, characterId, creditOf(request));
   });
 }
 
 export async function DELETE(_request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId, characterId } = await params;
-    await editBook(bookId, (tx) =>
-      tx.character.delete({ where: { id: characterId, bookId } }),
-    );
+    await editBook(bookId, (tx) => tx.character.delete({ where: { id: characterId, bookId } }));
     return { success: true };
   });
 }

@@ -1,3 +1,4 @@
+import { originOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { chapterInput } from "@/lib/server/book-input";
 import { deleteOrdered, saveChapter } from "@/lib/server/book-writes";
@@ -58,6 +59,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       input,
       chapterId,
       request.headers.get("X-Chapter-Version"),
+      originOf(request),
     );
   });
 }

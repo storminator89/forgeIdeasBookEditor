@@ -65,4 +65,4 @@ async function api(url, method = "GET", data, status = 200, headers = {}) {
 const create = (url, data) => api(url, "POST", data, 201);
 const book = async (title) => "/books/" + (await create("/books", { title })).id;
 
-export { origin, api, create, book };
+export { origin, api, create, book, directory };

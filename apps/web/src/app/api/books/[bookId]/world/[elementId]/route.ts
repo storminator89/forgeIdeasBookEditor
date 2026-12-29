@@ -1,3 +1,4 @@
+import { creditOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { worldInput } from "@/lib/server/book-input";
 import { editBook } from "@/lib/server/book-writes";
@@ -23,8 +24,10 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId, elementId } = await params;
     const input = await readBody(request, worldInput.partial());
-    return editBook(bookId, (tx) =>
-      tx.worldElement.update({ where: { id: elementId, bookId }, data: input }),
+    return editBook(
+      bookId,
+      (tx) => tx.worldElement.update({ where: { id: elementId, bookId }, data: input }),
+      creditOf(request),
     );
   });
 }

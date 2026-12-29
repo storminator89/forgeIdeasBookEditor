@@ -31,8 +31,8 @@ function createMainWindow(serverUrl: string): BrowserWindow {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: "#0b0b0f",
-    title: "Forge Ideas Book Editor",
+    backgroundColor: "#0b2038",
+    title: "Forge Studio",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -120,21 +120,21 @@ function buildAppMenu(): void {
       label: "Hilfe",
       submenu: [
         {
-          label: "App-Daten-Ordner oeffnen",
+          label: "App-Daten öffnen",
           click: () => void openUserDataDir(),
         },
         {
-          label: "Logs oeffnen",
+          label: "Protokolle öffnen",
           click: () => void openLogsDir(),
         },
         {
-          label: "Ueber",
+          label: "Über Forge Studio",
           click: () => {
             const info = getAppInfo();
             void dialog.showMessageBox({
               type: "info",
-              title: "Ueber",
-              message: `${info.name} ${info.version}`,
+              title: "Über Forge Studio",
+              message: `Forge Studio · ${info.version}`,
               detail: `Electron ${info.electron}\nNode ${info.node}`,
             });
           },

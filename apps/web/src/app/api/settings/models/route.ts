@@ -1,4 +1,5 @@
-import prisma from "@bucherstellung/db";
+import { groupModels } from "@/lib/ai/model-catalog";
+import { resolveProvider } from "@/lib/server/settings";
 import { NextRequest, NextResponse } from "next/server";
 import { decryptIfNeeded } from "@/lib/crypto";
 import { normalizeProviderEndpoint } from "@/lib/provider-settings";
@@ -10,9 +11,7 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: "Only saved provider settings may be used." }, { status: 400 });
         }
         const bookId = params.get("bookId");
-        const settings = bookId
-            ? await prisma.aISettings.findUnique({ where: { bookId } })
-            : await prisma.globalSettings.findUnique({ where: { id: "default" } });
+        const settings = await resolveProvider(bookId || undefined);
         const baseUrl = normalizeProviderEndpoint(settings?.apiEndpoint);
         const apiKey = settings?.apiKey ? decryptIfNeeded(settings.apiKey) : null;
         if (!baseUrl || !apiKey) {
@@ -21,17 +20,21 @@ export async function GET(request: NextRequest) {
         const response = await fetch(`${baseUrl}/models`, {
             headers: { Authorization: `Bearer ${apiKey}` },
             redirect: "error",
+            cache: "no-store",
             signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) {
-            return NextResponse.json({ error: `Provider returned HTTP ${response.status}.` }, { status: 502 });
+            return NextResponse.json(
+                { error: `Provider returned HTTP ${response.status}.` },
+                { status: 502 },
+            );
         }
         const data = await response.json();
-        const models = (Array.isArray(data.data) ? data.data : [])
-            .flatMap((model: { id?: unknown } | null) => typeof model?.id === "string" ? [model.id] : [])
-            .sort();
-        return NextResponse.json({ models });
+        return NextResponse.json(groupModels(data.data), { headers: { "Cache-Control": "no-store" } });
     } catch {
-        return NextResponse.json({ error: "Could not fetch models from the saved provider." }, { status: 502 });
+        return NextResponse.json(
+            { error: "Could not fetch models from the saved provider." },
+            { status: 502 },
+        );
     }
 }

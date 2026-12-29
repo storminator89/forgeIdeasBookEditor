@@ -21,10 +21,15 @@ export async function* dataLines(body: ReadableStream<Uint8Array>) {
   }
 }
 
-export async function readGeneration(response: Response, onToken: (token: string) => void) {
+export async function readGeneration(
+  response: Response,
+  onToken: (token: string) => void,
+  onSources?: (sources: import("./retrieve").Passage[]) => void,
+) {
   if (!response.ok || !response.body) throw new Error("Generation failed");
   for await (const line of dataLines(response.body)) {
     const event = JSON.parse(line);
+    if (Array.isArray(event.sources)) onSources?.(event.sources);
     if (event.error) throw new Error("Generation interrupted");
     if (typeof event.text === "string" && event.text) return event.text;
     if (typeof event.token === "string") onToken(event.token);

@@ -1,5 +1,7 @@
 "use client";
 
+import SectionHeading from "./SectionHeading";
+
 import { useState, useMemo } from "react";
 import {
     Globe,
@@ -12,6 +14,7 @@ import {
     Plus,
     Search,
     Trash2,
+    GitBranch,
     Edit2,
     MoreVertical,
 } from "lucide-react";
@@ -19,12 +22,6 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -46,6 +43,7 @@ type WorldElement = {
 type WorldTabProps = {
     worldElements: WorldElement[];
     onEdit: (element: WorldElement) => void;
+    onHistory: (target: {item: { file: string; label: string }}) => void;
     onDelete: (id: string) => void;
     onCreate: () => void;
 };
@@ -53,6 +51,7 @@ type WorldTabProps = {
 export default function WorldTab({
     worldElements,
     onEdit,
+    onHistory,
     onDelete,
     onCreate,
 }: WorldTabProps) {
@@ -121,73 +120,19 @@ export default function WorldTab({
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             {/* Header / Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4.5">
-                <Card className="md:col-span-3 relative overflow-hidden bg-card/60 dark:bg-card/35 backdrop-blur-md border border-border/40 shadow-md ">
-                    {/* Candlelight pulsing ambience */}
-                    <div className="absolute inset-0 pointer-events-none opacity-20 bg-gradient-to-tr from-primary/10 via-transparent to-primary/5" />
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary/35 via-primary/80 to-primary/35 rounded-l-full" />
-
-                    <CardHeader className="relative z-10 pb-2">
-                        <CardTitle className="text-xl font-sans font-black text-foreground">
-                            {t({
-                                de: "World-Building-Dashboard",
-                                en: "World Building Dashboard",
-                            })}
-                        </CardTitle>
-
-                    </CardHeader>
-                    <CardContent className="relative z-10 pt-0">
-                        <div className="flex flex-wrap gap-3 mt-2">
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <MapPin className="h-3.5 w-3.5 text-emerald-500" />
-                                <span className="font-sans font-black text-foreground">
-                                    {
-                                        worldElements.filter(
-                                            (e) => e.type === "location",
-                                        ).length
-                                    }
-                                </span>{" "}
-                                {t({ de: "Orte", en: "Locations" })}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <Users className="h-3.5 w-3.5 text-blue-500" />
-                                <span className="font-sans font-black text-foreground">
-                                    {
-                                        worldElements.filter(
-                                            (e) => e.type === "organization",
-                                        ).length
-                                    }
-                                </span>{" "}
-                                {t({ de: "Gruppen", en: "Groups" })}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <Zap className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
-                                <span className="font-sans font-black text-foreground">
-                                    {
-                                        worldElements.filter(
-                                            (e) => e.type === "magic_system",
-                                        ).length
-                                    }
-                                </span>{" "}
-                                {t({ de: "Magie", en: "Magic" })}
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card
-                    className="flex flex-col justify-center items-center p-6 border-dashed border-2 border-border/40 hover:border-primary/50 transition-all duration-300 cursor-pointer bg-card/25 hover:bg-card/45 rounded-xl group relative overflow-hidden shadow-sm hover:shadow-md"
-                    onClick={onCreate}
-                >
-                    <div className="rounded-xl bg-primary/10 border border-primary/20 p-3 mb-3 group-hover:scale-110 transition-transform duration-300">
-                        <Plus className="h-5 w-5 text-primary" />
-                    </div>
-                    <span className="font-sans font-black text-xs uppercase tracking-wider text-foreground">
-                        {t({ de: "Neues Element", en: "New element" })}
-                    </span>
-                </Card>
-            </div>
-
+            <SectionHeading
+                edition={0}
+                title={t({ de: "Erzählwelt", en: "Story world" })}
+                subtitle={t({
+                    de: "Orte, Objekte und die Regeln deiner Welt",
+                    en: "Locations, objects and the rules of your world",
+                })}
+            >
+                <Button onClick={onCreate}>
+                    <Plus size={16} />
+                    {t({ de: "Neues Element", en: "New element" })}
+                </Button>
+            </SectionHeading>
             {/* Controls */}
             <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between sticky top-0 z-20 bg-background/95 backdrop-blur py-2.5">
                 <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 w-full md:w-auto no-scrollbar">
@@ -224,7 +169,7 @@ export default function WorldTab({
             </div>
 
             {/* Grid */}
-            <AnimatePresence mode="popLayout">
+            <AnimatePresence initial={false} mode="popLayout">
                 {filteredElements.length === 0 ? (
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95 }}
@@ -287,10 +232,10 @@ export default function WorldTab({
                                 >
                                     <div
                                         onClick={() => onEdit(element)}
-                                        className="relative h-full bg-card/45 hover:bg-card/85 backdrop-blur-md border border-border/40 hover:border-primary/50 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col group "
+                                        className="story-tile relative h-full bg-card/45 hover:bg-card/85 backdrop-blur-md border border-border/40 hover:border-primary/50 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col group "
                                     >
                                         {/* Image Header */}
-                                        <div className="h-32 bg-secondary/50 relative overflow-hidden group-hover:h-40 transition-all duration-500 ease-in-out">
+                                        <div className="h-32 bg-secondary/50 relative overflow-hidden transition-all duration-500 ease-in-out">
                                             {element.imageUrl ? (
                                                 <img
                                                     src={element.imageUrl}
@@ -298,16 +243,26 @@ export default function WorldTab({
                                                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                                                 />
                                             ) : (
-                                                <div className="w-full h-full flex items-center justify-center">
-                                                    <TypeIcon className="h-10 w-10 text-muted-foreground/15 group-hover:text-primary/30 transition-colors" />
-                                                </div>
+                                                <div
+                                                    className="world-art"
+                                                    data-world-kind={element.type}
+                                                    data-edition={
+                                                        element.type === "location"
+                                                            ? 3
+                                                            : element.type === "magic_system"
+                                                              ? 5
+                                                              : element.type === "organization"
+                                                                ? 1
+                                                                : 2
+                                                    }
+                                                />
                                             )}
 
                                             {/* Gradient Overlay */}
-                                            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-80" />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
 
                                             <div className="absolute bottom-3 left-4 right-4 flex justify-between items-end z-10">
-                                                <div className="bg-background/85 backdrop-blur-md px-2 py-0.5 rounded-lg text-[9px] font-sans font-black uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5 shadow-inner border border-border/25">
+                                                <div className="bg-background/85 backdrop-blur-md px-2 py-0.5 rounded-lg text-[9px] font-sans font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 shadow-inner border border-border/25">
                                                     <TypeIcon className="h-3 w-3 text-primary" />
                                                     {getTypeLabel(element.type)}
                                                 </div>
@@ -317,14 +272,16 @@ export default function WorldTab({
                                             <div className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity z-20">
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger
+                                                        aria-label={t(
+                                                            {de:"Aktionen für {{name}}",en:"Actions for {{name}}"},
+                                                            {name:element.name},
+                                                        )}
                                                         render={
                                                             <Button
                                                                 variant="secondary"
                                                                 size="icon"
                                                                 className="h-7 w-7 rounded-full shadow-md bg-background/85 backdrop-blur border border-border/30 hover:bg-background"
-                                                                onClick={(e) =>
-                                                                    e.stopPropagation()
-                                                                }
+                                                                onClick={(e) => e.stopPropagation()}
                                                             />
                                                         }
                                                     >
@@ -348,12 +305,20 @@ export default function WorldTab({
                                                             })}
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
+                                                            className="text-xs font-sans"
+                                                            onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                onHistory({item: {file: "world-" + element.id + ".json", label: element.name}});
+                                                            }}
+                                                        >
+                                                            <GitBranch className="mr-2 h-3.5 w-3.5" />
+                                                            {t({de: "Versionsverlauf", en: "Version history"})}
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
                                                             className="text-xs font-sans text-destructive focus:text-destructive"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                onDelete(
-                                                                    element.id,
-                                                                );
+                                                                onDelete(element.id);
                                                             }}
                                                         >
                                                             <Trash2 className="mr-2 h-3.5 w-3.5" />{" "}
@@ -370,7 +335,9 @@ export default function WorldTab({
                                         <div className="p-4 flex-1 flex flex-col pl-6 relative">
                                             <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-transparent group-hover:bg-primary/50 transition-colors duration-300" />
                                             <h3 className="text-base font-bold font-sans mb-2 text-foreground group-hover:text-primary transition-colors">
-                                                {element.name}
+                                                <button type="button" className="cursor-pointer text-left">
+                                                    {element.name}
+                                                </button>
                                             </h3>
                                             <p className="text-xs font-sans text-muted-foreground line-clamp-3 leading-relaxed italic">
                                                 {element.description || (

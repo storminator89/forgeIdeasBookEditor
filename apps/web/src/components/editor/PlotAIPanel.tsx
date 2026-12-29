@@ -1,7 +1,9 @@
 "use client";
+import { draftHeaders } from "@/lib/draft-history";
 
+import MediaStudio from "@/components/MediaStudio";
 import { useState, useMemo } from "react";
-import { Loader2, Sparkles, Plus, Check, X, Map } from "lucide-react";
+import { Loader2, Sparkles, Check, X, Map } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +33,7 @@ export default function PlotAIPanel({
     onPlotPointCreated,
 }: PlotAIPanelProps) {
     const { t } = useI18n();
+    const [proposal, setProposal] = useState<object>({});
     const [prompt, setPrompt] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -56,6 +59,7 @@ export default function PlotAIPanel({
         setIsLoading(true);
         setError(null);
         setPreview(null);
+        setProposal({});
 
         try {
             const response = await fetch(`/api/books/${bookId}/plot/ai`, {
@@ -73,6 +77,7 @@ export default function PlotAIPanel({
             }
 
             const data = await response.json();
+            setProposal(data.plotPoint);
             setPreview(data.plotPoint);
         } catch (err) {
             setError(err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }));
@@ -90,7 +95,7 @@ export default function PlotAIPanel({
         try {
             const response = await fetch(`/api/books/${bookId}/plot`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: draftHeaders(proposal, preview),
                 body: JSON.stringify(preview),
             });
 
@@ -116,24 +121,25 @@ export default function PlotAIPanel({
 
     const updatePreview = (field: keyof GeneratedPlotPoint, value: string) => {
         if (preview) {
+
             setPreview({ ...preview, [field]: value });
         }
     };
 
     return (
-        <Card className="bg-gradient-to-br from-amber-500/5 to-orange-500/5 border-amber-500/20 mb-6">
+        <Card className="story-assistant bg-gradient-to-br from-amber-500/5 to-orange-500/5 border-amber-500/20 mb-6">
             <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-lg">
                     <Sparkles className="h-5 w-5 text-amber-500" />
                     {t({ de: "KI-Plot-Assistent", en: "AI plot assistant" })}
                 </CardTitle>
-
             </CardHeader>
             <CardContent className="space-y-4">
                 {!preview ? (
                     <>
                         <div className="flex gap-2">
                             <Input
+                                aria-label={t({ de: "Idee für die Handlung", en: "Plot idea" })}
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                                 placeholder={t({
@@ -143,7 +149,11 @@ export default function PlotAIPanel({
                                 onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
                                 disabled={isLoading}
                             />
-                            <Button onClick={handleGenerate} disabled={isLoading || !prompt.trim()}>
+                            <Button
+                                aria-label={t({ de: "Handlungspunkt vorschlagen", en: "Suggest plot point" })}
+                                onClick={handleGenerate}
+                                disabled={isLoading || !prompt.trim()}
+                            >
                                 {isLoading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
@@ -160,10 +170,20 @@ export default function PlotAIPanel({
                     </>
                 ) : (
                     <div className="space-y-4">
+                        <MediaStudio
+                            bookId={bookId}
+                            context={() => ({
+                                area: "plot",
+                                title: preview.title,
+                                text: preview.description,
+                            })}
+                        />
                         <div className="p-4 rounded-lg border bg-card/50 space-y-3">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="md:col-span-2 space-y-2">
-                                    <label className="text-xs text-muted-foreground">{t({ de: "Titel", en: "Title" })}</label>
+                                    <label className="text-xs text-muted-foreground">
+                                        {t({ de: "Titel", en: "Title" })}
+                                    </label>
                                     <Input
                                         value={preview.title}
                                         onChange={(e) => updatePreview("title", e.target.value)}
@@ -171,21 +191,27 @@ export default function PlotAIPanel({
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-xs text-muted-foreground">{t({ de: "Typ", en: "Type" })}</label>
+                                    <label className="text-xs text-muted-foreground">
+                                        {t({ de: "Typ", en: "Type" })}
+                                    </label>
                                     <select
                                         value={preview.type}
                                         onChange={(e) => updatePreview("type", e.target.value)}
                                         className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         {plotTypes.map((plotType) => (
-                                            <option key={plotType.value} value={plotType.value}>{plotType.label}</option>
+                                            <option key={plotType.value} value={plotType.value}>
+                                                {plotType.label}
+                                            </option>
                                         ))}
                                     </select>
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <label className="text-xs text-muted-foreground">{t({ de: "Beschreibung", en: "Description" })}</label>
+                                <label className="text-xs text-muted-foreground">
+                                    {t({ de: "Beschreibung", en: "Description" })}
+                                </label>
                                 <textarea
                                     value={preview.description}
                                     onChange={(e) => updatePreview("description", e.target.value)}
@@ -201,7 +227,12 @@ export default function PlotAIPanel({
                         )}
 
                         <div className="flex gap-2">
-                            <Button variant="outline" onClick={handleCancel} disabled={isSaving} className="flex-1">
+                            <Button
+                                variant="outline"
+                                onClick={handleCancel}
+                                disabled={isSaving}
+                                className="flex-1"
+                            >
                                 <X className="h-4 w-4 mr-2" />
                                 {t({ de: "Verwerfen", en: "Discard" })}
                             </Button>

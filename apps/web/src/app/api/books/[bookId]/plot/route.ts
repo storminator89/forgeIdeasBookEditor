@@ -1,3 +1,4 @@
+import { creditOf } from "@/lib/server/draft-journal";
 import { readBody, respond } from "@/lib/server/api";
 import { plotInput, ids } from "@/lib/server/book-input";
 import { z } from "zod";
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   return respond(async () => {
     const { bookId } = await params;
     const input = await readBody(request, plotInput);
-    return savePlot(bookId, input);
+    return savePlot(bookId, input, undefined, creditOf(request));
   }, 201);
 }
 

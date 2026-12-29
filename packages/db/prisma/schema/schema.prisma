@@ -31,6 +31,9 @@ model Book {
   plotPoints    PlotPoint[]
   worldElements WorldElement[]
   aiSettings    AISettings?
+  revisions     DraftRevision[]
+  terms         BookTerm[]
+  assets        StudioAsset[]
 
   @@map("books")
 }
@@ -84,6 +87,7 @@ model Character {
   // Relations
   book              Book                @relation(fields: [bookId], references: [id], onDelete: Cascade)
   chapterCharacters ChapterCharacter[]
+  voiceProfile      CharacterVoice?
   relationsFrom     CharacterRelation[] @relation("FromCharacter")
   relationsTo       CharacterRelation[] @relation("ToCharacter")
   plotInvolvements  PlotCharacter[]
@@ -269,4 +273,62 @@ model GlobalSettings {
   updatedAt    DateTime @updatedAt
 
   @@map("global_settings")
+}
+
+// A compressed journal and the Git object id for each published tree. DB and
+// journal are committed together, so a failed filesystem write can be retried.
+model DraftRevision {
+  seq       Int      @id @default(autoincrement())
+  bookId    String
+  createdAt DateTime @default(now())
+  origin    String
+  label     String
+  paths     String
+  changes   Bytes
+  oid       String?
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, seq])
+  @@map("draft_revisions")
+}
+
+// Binary data lives alongside existing uploads. Never store provider credentials here.
+model StudioAsset {
+  id        String   @id @default(cuid())
+  bookId    String?
+  createdAt DateTime @default(now())
+  kind      String
+  model     String
+  title     String
+  url       String
+  voice     String?
+  source    String?
+  book      Book?    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, createdAt])
+  @@map("studio_assets")
+}
+
+// Built-in speech voice and direction only. No cloned voice recordings.
+model CharacterVoice {
+  characterId String    @id
+  voice       String
+  speed       Float
+  instructions String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@map("character_voices")
+}
+
+// Book-local pronunciations and aliases. The optional target names a
+// character or world entry. Terms survive deletion and can be reassigned.
+model BookTerm {
+  bookId String
+  term   String
+  spoken String @default("")
+  target String @default("")
+  book   Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, term])
+  @@map("book_terms")
 }

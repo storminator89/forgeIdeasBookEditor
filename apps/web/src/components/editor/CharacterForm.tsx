@@ -1,7 +1,11 @@
 "use client";
+import { draftHeaders } from "@/lib/draft-history";
+import type { VoiceProfile } from "@/lib/ai/media";
+import RefineDraft from "./RefineDraft";
+import MediaStudio from "@/components/MediaStudio";
 
 import { useState, useRef, useMemo } from "react";
-import { Loader2, Save, X, Upload, Image as ImageIcon } from "lucide-react";
+import { Loader2, Save, X, Image as ImageIcon } from "lucide-react";
 
 import {
     Dialog,
@@ -14,7 +18,6 @@ import {
     Card,
     CardContent,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
@@ -30,24 +33,24 @@ type Character = {
     arc: string | null;
     notes: string | null;
     imageUrl: string | null;
+    voiceProfile?: VoiceProfile | null;
 };
 
 type CharacterInput = Omit<Character, "id">;
 
 interface CharacterFormProps {
+    initialDescription?: string;
     bookId: string;
     character?: Character;
     onSave?: (character: Character) => void;
     onCancel?: () => void;
 }
 
-export default function CharacterForm({
-    bookId,
-    character,
-    onSave,
-    onCancel,
-}: CharacterFormProps) {
+export default function CharacterForm({ initialDescription, bookId, character, onSave, onCancel }: CharacterFormProps) {
     const { t } = useI18n();
+    const [proposal, setProposal] = useState<object>(
+        initialDescription ? { description: initialDescription } : {},
+    );
     const isEditing = !!character;
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -72,25 +75,22 @@ export default function CharacterForm({
 
     const [name, setName] = useState(character?.name || "");
     const [role, setRole] = useState(character?.role || "supporting");
-    const [description, setDescription] = useState(
-        character?.description || "",
-    );
-    const [personality, setPersonality] = useState(
-        character?.personality || "",
-    );
+    const [description, setDescription] = useState(character?.description || initialDescription || "");
+    const [personality, setPersonality] = useState(character?.personality || "");
     const [backstory, setBackstory] = useState(character?.backstory || "");
     const [appearance, setAppearance] = useState(character?.appearance || "");
     const [motivation, setMotivation] = useState(character?.motivation || "");
     const [arc, setArc] = useState(character?.arc || "");
     const [notes, setNotes] = useState(character?.notes || "");
+    const [voiceProfile, setVoiceProfile] = useState<VoiceProfile | null | undefined>(
+        character?.voiceProfile,
+    );
     const [imageUrl, setImageUrl] = useState(character?.imageUrl || "");
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const handleImageUpload = async (
-        e: React.ChangeEvent<HTMLInputElement>,
-    ) => {
+    const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
@@ -100,6 +100,14 @@ export default function CharacterForm({
         try {
             const formData = new FormData();
             formData.append("file", file);
+            if (
+                ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
+                file.size <= 12 * 1024 * 1024
+            ) {
+                formData.append("studio", "1");
+                formData.append("bookId", bookId);
+                formData.append("title", name || file.name);
+            }
 
             const response = await fetch("/api/upload", {
                 method: "POST",
@@ -107,19 +115,13 @@ export default function CharacterForm({
             });
 
             if (!response.ok) {
-                throw new Error(
-                    t({ de: "Upload fehlgeschlagen", en: "Upload failed" }),
-                );
+                throw new Error(t({ de: "Upload fehlgeschlagen", en: "Upload failed" }));
             }
 
             const data = await response.json();
             setImageUrl(data.url);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : t({ de: "Upload-Fehler", en: "Upload error" }),
-            );
+            setError(err instanceof Error ? err.message : t({ de: "Upload-Fehler", en: "Upload error" }));
         } finally {
             setIsUploading(false);
         }
@@ -127,9 +129,7 @@ export default function CharacterForm({
 
     const handleSave = async () => {
         if (!name.trim()) {
-            setError(
-                t({ de: "Name ist erforderlich", en: "Name is required" }),
-            );
+            setError(t({ de: "Name ist erforderlich", en: "Name is required" }));
             return;
         }
 
@@ -148,6 +148,7 @@ export default function CharacterForm({
                 arc: arc || null,
                 notes: notes || null,
                 imageUrl: imageUrl || null,
+                voiceProfile,
             };
 
             const url = isEditing
@@ -156,23 +157,19 @@ export default function CharacterForm({
 
             const response = await fetch(url, {
                 method: isEditing ? "PATCH" : "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: draftHeaders(proposal, body),
                 body: JSON.stringify(body),
             });
 
             if (!response.ok) {
-                throw new Error(
-                    t({ de: "Fehler beim Speichern", en: "Failed to save" }),
-                );
+                throw new Error(t({ de: "Fehler beim Speichern", en: "Failed to save" }));
             }
 
             const savedCharacter = await response.json();
             onSave?.(savedCharacter);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
+                err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
             );
         } finally {
             setIsSaving(false);
@@ -206,7 +203,6 @@ export default function CharacterForm({
                                               en: "New character",
                                           })}
                                 </DialogTitle>
-
                             </div>
                             <Button
                                 variant="ghost"
@@ -220,6 +216,84 @@ export default function CharacterForm({
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                        <MediaStudio
+                            bookId={bookId}
+                            label={t({ de: "Porträt & Stimme", en: "Portrait & voice" })}
+                            context={() => ({
+                                area: "character",
+                                source: character?.id,
+                                title: name,
+                                voiceProfile,
+                                setVoiceProfile,
+                                text: [name, description, backstory].filter(Boolean).join(". "),
+                                description: [
+                                    roles.find((r) => r.value === role)?.label,
+                                    appearance,
+                                    description,
+                                    personality,
+                                    backstory,
+                                    motivation,
+                                ]
+                                    .filter(Boolean)
+                                    .join("\n"),
+                                delivery: [
+                                    t({
+                                        de: "Lies wortgetreu in der Rolle dieser Figur.",
+                                        en: "Read verbatim in this character’s voice.",
+                                    }),
+                                    name,
+                                    personality,
+                                    motivation,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" "),
+                                apply: (url, origin) => {
+                                    setProposal((prev) => ({
+                                        ...prev,
+                                        imageUrl: origin === "ai" ? url : undefined,
+                                    }));
+                                    setImageUrl(url);
+                                    return true;
+                                },
+                            })}
+                        />
+                        {voiceProfile && (
+                            <div className="voice-profile">
+                                <span>
+                                    {t({ de: "Figurenstimme", en: "Character voice" })} ·{" "}
+                                    <strong>{voiceProfile.voice}</strong> · {voiceProfile.speed} ×
+                                </span>
+                                <button type="button" onClick={() => setVoiceProfile(null)}>
+                                    {t({ de: "Entfernen", en: "Remove" })}
+                                </button>
+                            </div>
+                        )}
+                        <RefineDraft
+                            bookId={bookId}
+                            kind="character"
+                            id={character?.id}
+                            current={{
+                                name,
+                                role,
+                                description,
+                                appearance,
+                                personality,
+                                motivation,
+                                backstory,
+                                arc,
+                            }}
+                            apply={(patch) => {
+                                setProposal((prev) => ({ ...prev, ...patch }));
+                                if (patch.name !== undefined) setName(patch.name);
+                                if (patch.role !== undefined) setRole(patch.role);
+                                if (patch.description !== undefined) setDescription(patch.description);
+                                if (patch.appearance !== undefined) setAppearance(patch.appearance);
+                                if (patch.personality !== undefined) setPersonality(patch.personality);
+                                if (patch.motivation !== undefined) setMotivation(patch.motivation);
+                                if (patch.backstory !== undefined) setBackstory(patch.backstory);
+                                if (patch.arc !== undefined) setArc(patch.arc);
+                            }}
+                        />
                         {/* Image Upload & Name/Role */}
                         <div className="flex gap-4">
                             {/* Image Upload */}
@@ -266,9 +340,7 @@ export default function CharacterForm({
                                     </label>
                                     <Input
                                         value={name}
-                                        onChange={(e) =>
-                                            setName(e.target.value)
-                                        }
+                                        onChange={(e) => setName(e.target.value)}
                                         placeholder={t({
                                             de: "z.B. Anna Schmidt",
                                             en: "e.g. Anna Schmidt",
@@ -280,17 +352,13 @@ export default function CharacterForm({
                                         {t({ de: "Rolle", en: "Role" })}
                                     </label>
                                     <select
+                                        aria-label={t({ de: "Rolle", en: "Role" })}
                                         value={role}
-                                        onChange={(e) =>
-                                            setRole(e.target.value)
-                                        }
+                                        onChange={(e) => setRole(e.target.value)}
                                         className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
                                     >
                                         {roles.map((r) => (
-                                            <option
-                                                key={r.value}
-                                                value={r.value}
-                                            >
+                                            <option key={r.value} value={r.value}>
                                                 {r.label}
                                             </option>
                                         ))}
@@ -423,9 +491,7 @@ export default function CharacterForm({
 
                         {/* Notes */}
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">
-                                {t({ de: "Notizen", en: "Notes" })}
-                            </label>
+                            <label className="text-sm font-medium">{t({ de: "Notizen", en: "Notes" })}</label>
                             <textarea
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}

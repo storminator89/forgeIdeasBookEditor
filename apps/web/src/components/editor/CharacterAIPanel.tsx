@@ -1,7 +1,10 @@
 "use client";
+import { draftHeaders } from "@/lib/draft-history";
 
+import type { VoiceProfile } from "@/lib/ai/media";
+import MediaStudio from "@/components/MediaStudio";
 import { useState, useRef, useMemo } from "react";
-import { Loader2, Sparkles, Wand2, Check, X, UserPlus, Upload, Image as ImageIcon } from "lucide-react";
+import { Loader2, Sparkles, Check, X, UserPlus, Image as ImageIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +23,7 @@ type Character = {
     arc: string | null;
     notes: string | null;
     imageUrl: string | null;
+    voiceProfile?: VoiceProfile | null;
 };
 
 type GeneratedCharacter = {
@@ -31,22 +35,54 @@ type GeneratedCharacter = {
     appearance: string;
     motivation: string;
     arc: string;
-    notes: string;
     imageUrl?: string;
+    voiceProfile?: VoiceProfile | null;
 };
+
+function ProfileFields({
+    preview,
+    update,
+}: {
+    preview: GeneratedCharacter;
+    update: (key: keyof GeneratedCharacter, value: string) => void;
+}) {
+    const { t } = useI18n();
+    const fields = [
+        ["description", t({ de: "Beschreibung", en: "Description" })],
+        ["appearance", t({ de: "Aussehen", en: "Appearance" })],
+        ["personality", t({ de: "Persönlichkeit", en: "Personality" })],
+        ["motivation", "Motivation"],
+        ["backstory", t({ de: "Vorgeschichte", en: "Backstory" })],
+        ["arc", t({ de: "Entwicklung", en: "Character arc" })],
+    ] as const;
+    return (
+        <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            {fields.map(([key, label]) => (
+                <label key={key} className="grid gap-1">
+                    {label}
+                    <textarea
+                        rows={3}
+                        value={preview[key]}
+                        onChange={(e) => update(key, e.target.value)}
+                        className="w-full p-3 rounded-lg border border-input bg-background resize-y"
+                    />
+                </label>
+            ))}
+        </div>
+    );
+}
 
 interface CharacterAIPanelProps {
     bookId: string;
     onCharacterCreated: (character: Character) => void;
-    onCharacterUpdated: (character: Character) => void;
 }
 
 export default function CharacterAIPanel({
     bookId,
     onCharacterCreated,
-    onCharacterUpdated,
 }: CharacterAIPanelProps) {
     const { t } = useI18n();
+    const [proposal, setProposal] = useState<object>({});
     const [prompt, setPrompt] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -71,6 +107,7 @@ export default function CharacterAIPanel({
         setIsLoading(true);
         setError(null);
         setPreview(null);
+        setProposal({});
 
         try {
             const response = await fetch(`/api/books/${bookId}/characters/ai`, {
@@ -88,6 +125,7 @@ export default function CharacterAIPanel({
             }
 
             const data = await response.json();
+            setProposal(data.character);
             setPreview(data.character);
         } catch (err) {
             setError(err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }));
@@ -104,6 +142,14 @@ export default function CharacterAIPanel({
         try {
             const formData = new FormData();
             formData.append("file", file);
+            if (
+                ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
+                file.size <= 12 * 1024 * 1024
+            ) {
+                formData.append("studio", "1");
+                formData.append("bookId", bookId);
+                formData.append("title", preview.name || file.name);
+            }
 
             const response = await fetch("/api/upload", {
                 method: "POST",
@@ -115,6 +161,7 @@ export default function CharacterAIPanel({
             }
 
             const data = await response.json();
+
             setPreview({ ...preview, imageUrl: data.url });
         } catch (err) {
             setError(err instanceof Error ? err.message : t({ de: "Upload-Fehler", en: "Upload error" }));
@@ -132,7 +179,7 @@ export default function CharacterAIPanel({
         try {
             const response = await fetch(`/api/books/${bookId}/characters`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: draftHeaders(proposal, preview),
                 body: JSON.stringify(preview),
             });
 
@@ -158,24 +205,25 @@ export default function CharacterAIPanel({
 
     const updatePreview = (field: keyof GeneratedCharacter, value: string) => {
         if (preview) {
+
             setPreview({ ...preview, [field]: value });
         }
     };
 
     return (
-        <Card className="bg-gradient-to-br from-violet-500/5 to-purple-500/5 border-violet-500/20">
+        <Card className="story-assistant bg-gradient-to-br from-violet-500/5 to-purple-500/5 border-violet-500/20">
             <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-lg">
                     <Sparkles className="h-5 w-5 text-violet-500" />
                     {t({ de: "KI-Charakter-Assistent", en: "AI character assistant" })}
                 </CardTitle>
-
             </CardHeader>
             <CardContent className="space-y-4">
                 {!preview ? (
                     <>
                         <div className="flex gap-2">
                             <Input
+                                aria-label={t({ de: "Idee für eine Figur", en: "Character idea" })}
                                 value={prompt}
                                 onChange={(e) => setPrompt(e.target.value)}
                                 placeholder={t({
@@ -185,7 +233,11 @@ export default function CharacterAIPanel({
                                 onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
                                 disabled={isLoading}
                             />
-                            <Button onClick={handleGenerate} disabled={isLoading || !prompt.trim()}>
+                            <Button
+                                aria-label={t({ de: "Figur vorschlagen", en: "Suggest character" })}
+                                onClick={handleGenerate}
+                                disabled={isLoading || !prompt.trim()}
+                            >
                                 {isLoading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
@@ -204,6 +256,36 @@ export default function CharacterAIPanel({
                     <div className="space-y-4">
                         {/* Editable Preview */}
                         <div className="p-4 rounded-lg border bg-card space-y-3">
+                            <MediaStudio
+                                bookId={bookId}
+                                label={t({ de: "Porträt & Stimme", en: "Portrait & voice" })}
+                                context={() => ({
+                                    area: "character",
+                                    title: preview.name,
+                                    text: preview.description,
+                                    description: [
+                                        preview.appearance,
+                                        preview.description,
+                                        preview.backstory,
+                                        preview.personality,
+                                    ]
+                                        .filter(Boolean)
+                                        .join("\n"),
+                                    voiceProfile: preview.voiceProfile,
+                                    setVoiceProfile: (profile) => {
+                                        setPreview({ ...preview, voiceProfile: profile });
+                                    },
+                                    delivery: preview.personality,
+                                    apply: (url, origin) => {
+                                        setProposal((prev) => ({
+                                            ...prev,
+                                            imageUrl: origin === "ai" ? url : undefined,
+                                        }));
+                                        setPreview({ ...preview, imageUrl: url });
+                                        return true;
+                                    },
+                                })}
+                            />
                             {/* Image Upload */}
                             <div className="flex items-start gap-4">
                                 <div
@@ -221,7 +303,9 @@ export default function CharacterAIPanel({
                                     ) : (
                                         <div className="text-center">
                                             <ImageIcon className="h-6 w-6 text-white mx-auto" />
-                                            <span className="text-[10px] text-white/80">{t({ de: "Foto", en: "Photo" })}</span>
+                                            <span className="text-[10px] text-white/80">
+                                                {t({ de: "Foto", en: "Photo" })}
+                                            </span>
                                         </div>
                                     )}
                                     <input
@@ -235,7 +319,9 @@ export default function CharacterAIPanel({
 
                                 <div className="flex-1 space-y-2">
                                     <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Name", en: "Name" })}</label>
+                                        <label className="text-xs text-muted-foreground">
+                                            {t({ de: "Name", en: "Name" })}
+                                        </label>
                                         <Input
                                             value={preview.name}
                                             onChange={(e) => updatePreview("name", e.target.value)}
@@ -243,7 +329,9 @@ export default function CharacterAIPanel({
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Rolle", en: "Role" })}</label>
+                                        <label className="text-xs text-muted-foreground">
+                                            {t({ de: "Rolle", en: "Role" })}
+                                        </label>
                                         <select
                                             value={preview.role}
                                             onChange={(e) => updatePreview("role", e.target.value)}
@@ -260,32 +348,7 @@ export default function CharacterAIPanel({
                             </div>
 
                             {/* Other editable fields */}
-                            <div className="space-y-2 text-sm">
-                                <div>
-                                    <label className="text-xs text-muted-foreground">{t({ de: "Beschreibung", en: "Description" })}</label>
-                                    <textarea
-                                        value={preview.description}
-                                        onChange={(e) => updatePreview("description", e.target.value)}
-                                        className="w-full min-h-[60px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-xs text-muted-foreground">{t({ de: "Persönlichkeit", en: "Personality" })}</label>
-                                    <textarea
-                                        value={preview.personality}
-                                        onChange={(e) => updatePreview("personality", e.target.value)}
-                                        className="w-full min-h-[40px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-xs text-muted-foreground">{t({ de: "Motivation", en: "Motivation" })}</label>
-                                    <textarea
-                                        value={preview.motivation}
-                                        onChange={(e) => updatePreview("motivation", e.target.value)}
-                                        className="w-full min-h-[40px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                    />
-                                </div>
-                            </div>
+                            <ProfileFields preview={preview} update={updatePreview} />
                         </div>
 
                         {error && (
@@ -295,7 +358,12 @@ export default function CharacterAIPanel({
                         )}
 
                         <div className="flex gap-2">
-                            <Button variant="outline" onClick={handleCancel} disabled={isSaving} className="flex-1">
+                            <Button
+                                variant="outline"
+                                onClick={handleCancel}
+                                disabled={isSaving}
+                                className="flex-1"
+                            >
                                 <X className="h-4 w-4 mr-2" />
                                 {t({ de: "Verwerfen", en: "Discard" })}
                             </Button>
@@ -312,260 +380,5 @@ export default function CharacterAIPanel({
                 )}
             </CardContent>
         </Card>
-    );
-}
-
-// Component for enhancing existing characters
-interface CharacterEnhanceButtonProps {
-    bookId: string;
-    character: Character;
-    onUpdate: (character: Character) => void;
-}
-
-export function CharacterEnhanceButton({
-    bookId,
-    character,
-    onUpdate,
-}: CharacterEnhanceButtonProps) {
-    const { t } = useI18n();
-    const roles = useMemo(() => ([
-        { value: "protagonist", label: t({ de: "Protagonist", en: "Protagonist" }) },
-        { value: "antagonist", label: t({ de: "Antagonist", en: "Antagonist" }) },
-        { value: "supporting", label: t({ de: "Nebenrolle", en: "Supporting" }) },
-        { value: "minor", label: t({ de: "Kleine Rolle", en: "Minor" }) },
-    ]), [t]);
-
-    const [isOpen, setIsOpen] = useState(false);
-    const [prompt, setPrompt] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [preview, setPreview] = useState<GeneratedCharacter | null>(null);
-    const [isSaving, setIsSaving] = useState(false);
-
-    const handleEnhance = async () => {
-        if (!prompt.trim()) return;
-
-        setIsLoading(true);
-        setError(null);
-
-        try {
-            const response = await fetch(`/api/books/${bookId}/characters/ai`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: "enhance",
-                    characterId: character.id,
-                    prompt,
-                }),
-            });
-
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || t({ de: "Fehler bei der Verbesserung", en: "Improvement failed" }));
-            }
-
-            const data = await response.json();
-            setPreview(data.character);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }));
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const handleSave = async () => {
-        if (!preview) return;
-
-        setIsSaving(true);
-        setError(null);
-
-        try {
-            const response = await fetch(`/api/books/${bookId}/characters/${character.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(preview),
-            });
-
-            if (!response.ok) {
-                throw new Error(t({ de: "Fehler beim Speichern", en: "Failed to save" }));
-            }
-
-            const updatedCharacter = await response.json();
-            onUpdate(updatedCharacter);
-            setIsOpen(false);
-            setPreview(null);
-            setPrompt("");
-        } catch (err) {
-            setError(err instanceof Error ? err.message : t({ de: "Fehler beim Speichern", en: "Failed to save" }));
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    const updatePreview = (field: keyof GeneratedCharacter, value: string) => {
-        if (preview) {
-            setPreview({ ...preview, [field]: value });
-        }
-    };
-
-    if (!isOpen) {
-        return (
-            <Button
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    setIsOpen(true);
-                }}
-                className="h-8 gap-1.5"
-            >
-                <Wand2 className="h-3.5 w-3.5" />
-                {t({ de: "Mit KI bearbeiten", en: "Edit with AI" })}
-            </Button>
-        );
-    }
-
-    return (
-        <div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-            onClick={() => {
-                setIsOpen(false);
-                setPreview(null);
-                setPrompt("");
-                setError(null);
-            }}
-        >
-            <Card className="w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Wand2 className="h-5 w-5 text-violet-500" />
-                        {t({ de: "{{name}} verbessern", en: "Improve {{name}}" }, { name: character.name })}
-                    </CardTitle>
-
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {!preview ? (
-                        <>
-                            <Input
-                                value={prompt}
-                                onChange={(e) => setPrompt(e.target.value)}
-                                placeholder={t({
-                                    de: "z.B. 'Mach ihn mysteriöser' oder 'Füge eine tragische Hintergrundgeschichte hinzu'",
-                                    en: "e.g. 'Make them more mysterious' or 'Add a tragic backstory'",
-                                })}
-                                onKeyDown={(e) => e.key === "Enter" && handleEnhance()}
-                                disabled={isLoading}
-                                autoFocus
-                            />
-
-                            {error && (
-                                <div className="p-2 rounded bg-destructive/10 text-destructive text-sm">
-                                    {error}
-                                </div>
-                            )}
-
-                            <div className="flex gap-2">
-                                <Button variant="outline" onClick={() => setIsOpen(false)} className="flex-1">
-                                    {t({ de: "Abbrechen", en: "Cancel" })}
-                                </Button>
-                                <Button onClick={handleEnhance} disabled={isLoading || !prompt.trim()} className="flex-1">
-                                    {isLoading ? (
-                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                    ) : (
-                                        <Sparkles className="h-4 w-4 mr-2" />
-                                    )}
-                                    {t({ de: "Generieren", en: "Generate" })}
-                                </Button>
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            {/* Editable Preview */}
-                            <div className="p-4 rounded-lg border bg-muted/50 space-y-3">
-                                <div className="space-y-2">
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Name", en: "Name" })}</label>
-                                        <Input
-                                            value={preview.name}
-                                            onChange={(e) => updatePreview("name", e.target.value)}
-                                            className="h-8"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Rolle", en: "Role" })}</label>
-                                        <select
-                                            value={preview.role}
-                                            onChange={(e) => updatePreview("role", e.target.value)}
-                                            className="w-full h-8 px-2 rounded-md border border-input bg-background text-sm"
-                                        >
-                                            {roles.map((roleOption) => (
-                                                <option key={roleOption.value} value={roleOption.value}>
-                                                    {roleOption.label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-2 text-sm">
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Beschreibung", en: "Description" })}</label>
-                                        <textarea
-                                            value={preview.description}
-                                            onChange={(e) => updatePreview("description", e.target.value)}
-                                            className="w-full min-h-[60px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Persönlichkeit", en: "Personality" })}</label>
-                                        <textarea
-                                            value={preview.personality}
-                                            onChange={(e) => updatePreview("personality", e.target.value)}
-                                            className="w-full min-h-[40px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Motivation", en: "Motivation" })}</label>
-                                        <textarea
-                                            value={preview.motivation}
-                                            onChange={(e) => updatePreview("motivation", e.target.value)}
-                                            className="w-full min-h-[40px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="text-xs text-muted-foreground">{t({ de: "Hintergrund", en: "Backstory" })}</label>
-                                        <textarea
-                                            value={preview.backstory}
-                                            onChange={(e) => updatePreview("backstory", e.target.value)}
-                                            className="w-full min-h-[60px] px-2 py-1 rounded-md border border-input bg-background text-sm resize-none"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {error && (
-                                <div className="p-2 rounded bg-destructive/10 text-destructive text-sm">
-                                    {error}
-                                </div>
-                            )}
-
-                            <div className="flex gap-2">
-                                <Button variant="outline" onClick={() => setPreview(null)} disabled={isSaving} className="flex-1">
-                                    {t({ de: "Zurück", en: "Back" })}
-                                </Button>
-                                <Button onClick={handleSave} disabled={isSaving} className="flex-1">
-                                    {isSaving ? (
-                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                    ) : (
-                                        <Check className="h-4 w-4 mr-2" />
-                                    )}
-                                    {t({ de: "Übernehmen", en: "Apply" })}
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
     );
 }

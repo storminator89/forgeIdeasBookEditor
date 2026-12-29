@@ -37,3 +37,14 @@ test("loopback authority and matching HTTP origin guard all local mutations", ()
     assert.equal(isLocalRequest("GET", "unrelated.example:3002", null), false);
     assert.equal(isLocalRequest("GET", "127.0.0.1:99999", null), false);
 });
+
+test("reasoning model parameters only change for the direct OpenAI API", () => {
+    const { chatPayload } = require("../apps/web/src/lib/provider-settings.ts");
+    const input = { model: "gpt-5-mini", max_tokens: 512, temperature: 0.5, stream: true };
+    assert.deepEqual(chatPayload("https://api.openai.com/v1", input), {
+        model: "gpt-5-mini",
+        max_completion_tokens: 512,
+        stream: true,
+    });
+    assert.deepEqual(chatPayload("https://example.com/v1", input), input);
+});

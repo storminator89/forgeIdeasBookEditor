@@ -3,6 +3,13 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 
 import "../index.css";
+import "../styles/atelier.css";
+import "../styles/muse.css";
+import "../styles/media.css";
+import "../styles/history.css";
+import "../styles/import.css";
+import "../styles/story.css";
+import "../styles/story-map.css";
 import Header from "@/components/header";
 import WorkspaceShell from "@/components/workspace-shell";
 import Providers from "@/components/providers";

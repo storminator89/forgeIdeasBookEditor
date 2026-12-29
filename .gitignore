@@ -64,3 +64,13 @@ local.db-journal
 apps/desktop/dist/
 apps/desktop/build/
 dist-installers/
+
+# Local manuscript Git repositories and exports
+*.db.studio/
+*.sqlite.studio/
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+forge-*.bundle
+.forge-studio/

@@ -72,12 +72,12 @@ linux:
     - deb
   icon: build/linux-icon.png
   category: Office
-  synopsis: "Buch-Editor mit KI-Unterstuetzung"
-  description: "Lokaler Buch-Editor mit KI-gestuetzter Textgenerierung."
+  synopsis: "Schreibstudio mit Git-Verlauf und KI-Assistenz"
+  description: "Lokaler Buch-Editor für Manuskripte, Figuren, Illustrationen und Vertonung."
   desktop:
     entry:
       Name: Forge Ideas Book Editor
-      Comment: Buch-Editor mit KI-Unterstuetzung
+      Comment: Manuskripte schreiben, illustrieren und vertonen
       Categories: Office;TextEditor;
 
 publish: null

@@ -1,0 +1,76 @@
+# Wo sich Forge Studio für Schreibende lohnt
+
+**Marktvergleich vom 29. Dezember 2026** · [Rundgang durch Forge](STUDIO.md) · [Installation](../README.md#installation)
+
+## Kaufurteil
+
+**Für eine schöne Oberfläche allein würde ich kein Abo empfehlen.** Reedsy bietet Schreiben, PDF, EPUB und 30 Tage Versionsverlauf bereits kostenlos an. Novelcrafter unterstützt schon im Hobbyist-Tarif einen eigenen KI-Schlüssel. NovelAI kombiniert Geschichten, Bilder und Vorlesen. Papyrus inszeniert Projekte als Bücher. Jede dieser Ideen einzeln ist am Markt verfügbar.
+
+Bei einem Roman mit zehn Figuren, vielen verworfenen Enden und Hunderten Überarbeitungen entsteht ein anderer Grund zu zahlen. Ich möchte sehen, wer eine Passage geändert hat, wo eine Figur zuletzt erwähnt wurde und wie sie in einer früheren Fassung klang. Ich möchte nur ihre Stimme zurückholen und mein neues Ende behalten. **Für diesen zusammenhängenden Arbeitsablauf würde ich eine bezahlte Pilotversion von Forge testen.**
+
+Als erste Zielgruppe eignen sich deutschsprachige Romanautorinnen und -autoren, die allein schreiben, vorhandene Manuskripte mitbringen und selbst entscheiden wollen, welche Auszüge an einen KI-Anbieter gehen. Für Teams mit gleichzeitigem Lektorat sind Dabble und Reedsy heute die naheliegenderen Kandidaten. Wer hauptsächlich druckfertige Bücher setzt, sollte Vellum oder Reedsy mitprüfen.
+
+## 14 Angebote im Vergleich
+
+Die Tabelle nennt öffentlich beworbene Funktionen. Jede Zeile verlinkt auf Herstellerseiten. Sie entstand ohne Logins, bezahlte Testkonten oder Eingabe von Manuskripten bei diesen Anbietern. Preise sind Momentaufnahmen der angezeigten Region und Abrechnungsperiode. Steuern, Rabatte, KI-Kontingente, Aktualisierungen und Plattformlizenzen können sich unterscheiden. Ein leeres Preisfeld wäre kein Beleg für ein kostenloses Angebot. Unklare Preise sind als solche gekennzeichnet.
+
+| Produkt | Angezeigter Preis | Relevanter Arbeitsablauf | Konsequenz für Forge |
+| --- | --- | --- | --- |
+| [Novelcrafter](https://www.novelcrafter.com/features/codex) | [4 USD für Scribe, 8 USD für Hobbyist, 14 USD für Artisan pro Monat](https://www.novelcrafter.com/pricing). KI-Nutzung separat mit eigenem Zugang. | Der Codex erkennt Namen und Aliasse, zeigt Fundstellen und kann Entwicklungen über die Zeit abbilden. Ab Hobbyist gibt es u. a. Figurenextraktion. Workshop Chat beginnt bei Artisan. | Vornamen, Aliasse und belegbare Fundstellen erschließen bestehende Manuskripte. Veränderungen des Figurenwissens pro Kapitel bleiben ein weiterer Schritt. |
+| [Sudowrite](https://sudowrite.com/) | [19, 29 oder 100 USD monatlich](https://docs.sudowrite.com/plans--account/wBnmhtSyMcWtk2BLzifGkz/what-plans-are-available/9gCe9ug7WX7SasXWeh3rcV). Günstiger bei Jahreszahlung. | Story Bible, Weiterschreiben, Rewrite, Visualize und [Feedback](https://sudowrite.com/features/feedback) für unterschiedliche Textumfänge. | Für KI-Vorschläge zählen sichtbare Belege, die eigene Perspektive und eine gezielte Übernahme. Ein längeres Lektoratsgutachten ist weiterhin interessant. |
+| [NovelAI](https://novelai.net/) | [Ab 10 USD pro Monat](https://novelai.net/). Nutzungsgrenzen je nach Funktion. | [Lorebook](https://docs.novelai.net/en/text/lorebook), [Bildreferenzen für Stil und Figuren](https://docs.novelai.net/en/image/precisereference) und [lokale oder gestreamte Sprachausgabe](https://docs.novelai.net/en/text/usersettings/tts). | Mehrere Medien sind bereits üblich. Forge kann beim konkreten Dialog, beim Besetzen der Rollen und beim späteren Wiederfinden einer Fassung überzeugen. |
+| [LivingWriter](https://livingwriter.com/en/ai-features) | [Kostenloser Einstieg, Pro 179 USD im Jahr](https://livingwriter.com/en/pricing). | KI-Analyse, Buchcover, Gespräch mit dem Manuskript, Planung und Teilen im Team. | Entwürfe sollten direkt aus dem offenen Profil oder der Szene heraus entstehen. Gleichzeitig gemeinsam zu schreiben bleibt eine Lücke. |
+| [Papyrus 12](https://papyrus.de/) | [349 EUR einmalig für die Vollversion](https://papyrus.de/pricing), bis zu drei eigene Geräte. | [Stilanalyse](https://papyrus.de/features/style-analysis) mit Wiederholungen, Füllwörtern und Lesbarkeit, [Zeitstrahl und Organizer](https://papyrus.de/features/plotting). | Deutsche Stilhinweise und die Chronologie einer Handlung gehören zum Maßstab für ein kostenpflichtiges Autorenprogramm. |
+| [DramaQueen](https://dramaqueen.info/features/) | [FREE, PLUS 99 EUR und PRO 297 EUR im Sofortkauf](https://dramaqueen.info/produkte/). | Erzählstränge, dramatische Eigenschaften von Szenen und Figuren, Gliederung und Import. | Autoren müssen Nebenhandlungen über viele Kapitel verfolgen können. Kapitelreihenfolge und innerer Zeitablauf einer Geschichte sind unterschiedliche Dinge. |
+| [bibisco](https://bibisco.com/writer-software-bibisco-features/) | [Community kostenlos, Supporters Edition 69 USD einmalig](https://bibisco.com/novel-writing-software-download/), zwei Jahre Updates. | Figureninterviews, Szenen mit Perspektive und Ort, Handlungsstränge, Auswertung und Zeitleiste. | Ein überschaubarer Einmalpreis hat ein reales Vergleichsangebot. Perspektivwechsel und fehlende Figurenauftritte sollten im Manuskript auffindbar sein. |
+| [Plottr](https://plottr.com/features/) | [Plottr Pro mit 9,99 USD pro Monat angezeigt](https://plottr.com/pricing/). Die Preisseite enthält Aktionspreise. | Parallele Handlungsstränge, verschiebbare Szenenkarten und Filter für Perspektive, Figuren und Orte. | Eine gemeinsame Ansicht von geplanten und geschriebenen Auftritten unterstützt die Überarbeitung. Eine vollständige Szenenplanung reicht darüber hinaus. |
+| [Scrivener](https://www.literatureandlatte.com/scrivener/overview) | [Lizenzen für Mac und Windows](https://www.literatureandlatte.com/store/scrivener). Kein stabil ablesbarer Desktop-Preis beim Abruf. | Pinnwand, Gliederung, Schnappschüsse, Zusammenstellen des Manuskripts und automatische Backups. | Ein lokaler Git-Verlauf hilft bei Fehlentscheidungen. Ein Gerätedefekt erfordert eine unabhängige Sicherung samt Medien. |
+| [Dabble](https://www.dabblewriter.com/) | [Writer 180 EUR und Author 276 EUR pro Jahr](https://www.dabblewriter.com/pricing), im abgerufenen Jahrestarif. | Plot Grid, gemeinsames Schreiben, Kommentare und Versionierung. Author ergänzt u. a. Änderungsverfolgung und Vorlesen. | Forge ordnet Word-Kommentare eindeutigen Passagen zu. Für gemeinsames Arbeiten fehlen ein gemeinsamer Kommentarverlauf, Rollen und Live-Bearbeitung. |
+| [Reedsy Studio](https://reedsy.com/studio/write-a-book/) | [Kostenlose Basis mit 30 Tagen Verlauf](https://reedsy.com/studio/pricing/). Unbegrenzte Historie über das Craft-Add-on. | Echtzeitbearbeitung, Kommentare, frühere Fassungen und [Buchsatz](https://reedsy.com/studio/format-a-book/). | PDF und EPUB sind Grundfunktionen. Der langfristige, lokal mitnehmbare Verlauf samt Änderungen an Profilen ist ein stärkeres Argument. |
+| [novelWriter](https://novelwriter.io/features.html) | [Frei und quelloffen](https://novelwriter.io/). | Verknüpfte Notizen, Tags, Querverweise und Navigation zwischen Projektteilen. | Das Nachschlagen und Verknüpfen im eigenen Text muss ohne KI-Schlüssel funktionieren. |
+| [ElevenLabs Studio](https://elevenlabs.io/docs/eleven-creative/products/studio) | [Kostenloser Einstieg, Starter regulär 6 USD monatlich](https://elevenlabs.io/pricing), nach der angezeigten Einführungsaktion. | Aussprachewörterbücher, stimmbezogene Einstellungen, Sperren einzelner Absätze, einzelne Takes und deren Historie. | Namen vor der Aufnahme prüfen, eine kurze Probe hören und gezielt neu vertonen. Ein professioneller Audioschnitt mit absatzweiser Montage ist ein eigenes Gebiet. |
+| [Vellum](https://vellum.pub/) | [Ebooks 199,99 USD, Press 249,99 USD](https://vellum.pub/). | Professioneller Satz für E-Books und bei Press auch für gedruckte Bücher. | Für eine Veröffentlichung bleiben z. B. konfigurierbare Titelei, Beschnitt und ein Prüfungsschritt für die gewählte Druckerei interessant. |
+
+**Einordnung des Datenschutzes.** [Novelcrafter](https://www.novelcrafter.com/privacy-policy) und [LivingWriter](https://livingwriter.com/en/ai-features) erklären selbst, dass sie Nutzertexte nicht zum KI-Training verwenden. Das ist jeweils eine Anbieterangabe. Bei der lokalen Forge-Installation liegen Projekt, Git und Medien auf dem eigenen Gerät oder dem eigenen Server. Auf ChatGPT Sites liegen sie in der privaten Site. Die Site und eine lokale Installation tauschen Buchstände nur über einen bewussten Dateitransfer aus. Die bei einer KI-Aufgabe ausgewählten Texte, Bilder und Anweisungen gehen an den eingerichteten Anbieter. Für OpenAI gelten dessen [Datenregeln](https://developers.openai.com/api/docs/guides/your-data/). Eine lokale App allein garantiert keine vertrauliche Verarbeitung durch Dritte.
+
+## Was zuerst zählt
+
+| Priorität | Beobachtung bei Forge vor der Überarbeitung | Konkreter Nutzen und Prüfkriterium |
+| --- | --- | --- |
+| 1 | Eine versehentliche KI-Übernahme kann teuer werden, wenn anschließend weitergeschrieben wurde. | Die Fassung vor dem Eingriff finden. Einen Absatz vergleichen oder nur eine frühere Figurenstimme zurückholen. Spätere Änderungen müssen weiter zugänglich sein. |
+| 2 | Figurenlisten, Plotkarten und Text leben in verschiedenen Ansichten. | Im Beispielroman prüfen, wo Mara genannt wird und welche Auftritte nur geplant sind. Den Textbeleg lesen und die Planung bewusst ändern können. |
+| 3 | Ein falsch ausgesprochener Name kann sich durch die gesamte Aufnahme ziehen. | Den Namen für die Vertonung einmal festlegen, die konkrete Ersetzung prüfen und probehören. Schreibweise und Formatierung im Manuskript müssen unverändert bleiben. |
+| 4 | Ein importierter Roman enthält noch keine ausformulierten Profile. | Figuren und Orte mit wörtlichen Belegen vorschlagen, Dubletten vermeiden und nur bestätigte Einträge anlegen. |
+| 5 | Der Verlag oder ein Testleser hat eigene Werkzeuge. | Austausch mit kommentierbaren Fassungen und einer unabhängigen Sicherung erleichtern. Externe Freigaben erfordern ein eigenes Berechtigungsmodell. |
+
+## Was in Forge umgesetzt ist
+
+Die Auswahl folgt den Aufgaben, bei denen ein Fehler im Roman später viel Arbeit kostet. Für jedes Beispiel ist auch die verbleibende Grenze angegeben.
+
+| Vorbilder | In Forge ausprobieren | Wo die Grenze liegt |
+| --- | --- | --- |
+| Scrivener und Reedsy | Im Git-Verlauf eine ältere Stimme oder einzelne Figurenfelder auswählen. Nur diese Änderungen zurückholen und anschließend die neuere Szene öffnen. | Ein Git-Bundle enthält Text und Verweise. Für Bilder und Ton braucht es die Projektsicherung mit Medien. Die Herkunft kennzeichnet Bearbeitungsschritte. |
+| Novelcrafter und novelWriter | In der Kapitelmatrix auf ein Vorkommen von Mara klicken. Einen zweiten Namen im Wörterbuch ergänzen und dadurch weitere Fundstellen erschließen. | Namen und Aliasse werden wörtlich erkannt. Pronomen und wechselnde Identitäten erfordern menschliche Prüfung. |
+| Plottr, DramaQueen und bibisco | Geplante Auftritte mit den tatsächlichen Erwähnungen abgleichen und eine Figur oder einen Handlungspunkt direkt verknüpfen. | Die Matrix zeigt jedes Kapitel als Einheit. Parallele Zeitachsen für Szenen, Erzählzeit und Perspektive sind offen. |
+| LivingWriter und Novelcrafter | Ein Manuskript einlesen, vorab Kapitelgrenzen korrigieren, anschließend Figuren und Orte mit wörtlichem Beleg auswählen und bestätigen. | Lange Texte gehen nur in Ausschnitten an das Modell. Die Prüfung eines Belegzitats garantiert keine zutreffende Interpretation. |
+| Sudowrite und Novelcrafter | Muse vor dem nächsten Wendepunkt auf **Bis zum Cursor** begrenzen. Die mitgesendeten Quellen vorab auswählen, Quellen im Vorschlag öffnen und die Formulierung vergleichen. | Die Grenze kontrolliert den Textzugriff. Sie ersetzt kein vollständiges Modell des Wissens jeder Figur. Das Modell kann Wendungen erraten. |
+| Papyrus | In **Lektorat → Rhythmus** dicht aufeinanderfolgende lange Sätze erkennen, eine Passage markieren und probehören. | Satzlänge und Füllwörter sind lokale Hinweise. Eine umfassende deutsche Grammatik- und Rechtschreibprüfung bleibt offen. |
+| NovelAI und ElevenLabs Studio | Ein Referenzporträt mit einer Szene kombinieren. Aussprache und Stimmprofil für die Figur festlegen, einen kurzen Abschnitt vorhören und eine Szene auf mehrere Sprecher aufteilen. | Ähnlichkeit, Sprachqualität und Worttreue hängen vom Modell ab. Ein Tonstudio mit schnittgenauer Montage und einzelnen Takes bleibt ein eigenes Produkt. |
+| Dabble und Reedsy | Eine Lesekopie laden, die kommentierte Word-Datei lokal öffnen und an die richtige Stelle springen. Den Kommentar als Notiz sichern oder als Frage an Muse verwenden. | Es gibt keine automatische Übernahme von Änderungen, keine Konten für Testlesende und keine gemeinsame Live-Sitzung. |
+
+[Direkt zur Bedienung mit Screenshots](STUDIO.md)
+
+## Die nächsten Entscheidungen
+
+1. **Szenen vor einer weiteren KI-Schaltfläche.** Für komplexe Romane wäre der sinnvollste nächste Schritt, in einem Kapitel Szenen mit Perspektive, Ort, Datum und Kenntnisstand zu markieren. Die Kapitelmatrix könnte dann etwa zeigen, dass eine Figur einen Namen benutzt, bevor sie ihn erfährt. Zuerst mit Autorinnen und Autoren testen, wie viel Pflege sie dafür akzeptieren.
+2. **Lange Lesungen nachbessern.** Für Hörbücher sind wiederverwendbare Aufnahmen einzelner Absätze, Lautheitsabgleich, Aussprache-Ausnahmen und ein Kostenlimit wichtiger als mehr Stimmennamen. Das würde eine Korrektur ermöglichen, ohne das ganze Kapitel neu zu bezahlen.
+3. **Veröffentlichung gezielt ergänzen.** Vor einem Ausbau zum Satzprogramm zunächst festlegen, welche Druckereivorlagen benötigt werden. Live-Zusammenarbeit würde eigene Zugriffsrollen und Regeln für gleichzeitige Änderungen erfordern. Für den Einzelplatz-Piloten genügt der Austausch von Lesekopien.
+
+## Was ich für einen Verkauf testen würde
+
+1. **Preisversuch.** Eine lokale Einzelplatzlizenz für zunächst 49 EUR als Hypothese, KI-Nutzung über den eigenen API-Zugang separat. Der Preis ist ein Testvorschlag im Vergleich zur bibisco-Desktoplizenz. Es gibt keine Verkaufsdaten, die ihn bestätigen.
+2. **Praxistest.** Fünf bis acht Romanautoren bringen ein eigenes Kapitel mit. Ohne Anleitung sollen sie es importieren, einen Vorschlag bearbeiten, eine Figur bebildern, einen Dialog vertonen und eine frühere Änderung gezielt zurückholen. Zeit, Abbrüche und unerwartete Übertragungen oder Kosten pro Aufgabe festhalten.
+3. **Kaufentscheidung.** Nach zwei Wochen fragen, wer wirklich weitergeschrieben hat, eine zweite Fassung erstellt hat und für den bisherigen Funktionsumfang kaufen würde. Eine verbindliche Kaufentscheidung ist aussagekräftiger als ein Gefallen an den Screenshots.
+4. **Freigabekriterien.** Vor dem Verkauf Wiederherstellung aus unabhängiger Sicherung erproben, mit einem autorisierten API-Zugang deutsche Rollen und Bildkonsistenz prüfen sowie zuverlässige Updates und signierte Pakete für die Zielplattform vorsehen.
+
+Dieser Vergleich ist eine Produktbewertung anhand dokumentierter Funktionen und der lokalen Tests von Forge. Er ersetzt weder einen kontrollierten Vergleich der Modellqualität noch eine Nutzerstudie. Ein Alleinstellungsanspruch lässt sich aus dieser Auswahl nicht ableiten.

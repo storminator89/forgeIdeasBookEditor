@@ -4,7 +4,10 @@ import { extractAIContent } from "../ai/extract-content";
 import { ApiError } from "./api";
 
 type GenerationMode = "chapter" | "inline";
-const streamHeaders = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" };
+const streamHeaders = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-store",
+};
 
 function event(name: string, data: Record<string, string>) {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -76,11 +79,47 @@ export function formatGeneration(value: string, mode: GenerationMode) {
   });
 }
 
+// Compatible providers sometimes include private reasoning inside the same
+// field as prose. A tag can span multiple SSE events. Hold only a potential
+// delimiter and never forward the hidden portion, even to a live preview.
+function visibleTokens() {
+  let pending = "";
+  let depth = 0;
+  const tags = ["<think>", "<thinking>", "</think>", "</thinking>"];
+  return (value: string) => {
+    let source = pending + value;
+    let visible = "";
+    pending = "";
+    while (source) {
+      const start = source.indexOf("<");
+      if (start < 0) return visible + (depth ? "" : source);
+      if (!depth) visible += source.slice(0, start);
+      source = source.slice(start);
+      const prefix = source.slice(0, 11).toLowerCase();
+      const tag = tags.find((entry) => prefix.startsWith(entry));
+      if (tag) {
+        depth = tag[1] === "/" ? Math.max(0, depth - 1) : depth + 1;
+        source = source.slice(tag.length);
+      } else if (tags.some((entry) => entry.startsWith(prefix))) {
+        pending = source;
+        break;
+      } else {
+        if (!depth) visible += "<";
+        source = source.slice(1);
+      }
+    }
+    return visible;
+  };
+}
+
 export function generationStream(body: ReadableStream<Uint8Array>, mode: GenerationMode) {
   const encoder = new TextEncoder();
   const source = dataLines(body);
+  const visible = visibleTokens();
   let text = "";
   let cancelled = false;
+  let responses = false;
+  const hidden = new Set<string>();
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
@@ -88,6 +127,8 @@ export function generationStream(body: ReadableStream<Uint8Array>, mode: Generat
           const line = await source.next();
           if (cancelled) return;
           if (line.done || line.value === "[DONE]") {
+            // Only a response.completed event makes a Responses stream final.
+            if (responses) throw new Error("Response ended prematurely");
             const result = formatGeneration(text, mode);
             if (!result) throw new Error("Empty generation");
             controller.enqueue(encoder.encode(event("done", { text: result })));
@@ -97,9 +138,39 @@ export function generationStream(body: ReadableStream<Uint8Array>, mode: Generat
           }
           if (!line.value) continue;
           const data = JSON.parse(line.value);
-          if (data.error || incomplete(data.choices?.[0]?.finish_reason)) throw new Error("Provider error");
-          const token = data.choices?.[0]?.delta?.content;
-          if (typeof token !== "string" || !token) continue;
+          if (data.error || data.type === "error" || incomplete(data.choices?.[0]?.finish_reason))
+            throw new Error("Provider error");
+          if (typeof data.type === "string" && data.type.startsWith("response.")) responses = true;
+          if (responses) {
+            switch (data.type) {
+              case "response.failed":
+              case "response.incomplete":
+              case "response.cancelled":
+              case "response.refusal.delta":
+              case "response.refusal.done":
+                throw new Error("Provider did not complete the response");
+              case "response.output_item.added":
+                if (data.item?.phase && data.item.phase !== "final_answer") hidden.add(data.item.id);
+                continue;
+              case "response.completed": {
+                const result = formatGeneration(extractAIContent(data.response) ?? "", mode);
+                if (!result) throw new Error("Empty generation");
+                controller.enqueue(encoder.encode(event("done", { text: result })));
+                controller.close();
+                await source.return();
+                return;
+              }
+              case "response.output_text.delta":
+                if (hidden.has(data.item_id)) continue;
+                break;
+              default:
+                continue;
+            }
+          }
+          const content = responses ? data.delta : data.choices?.[0]?.delta?.content;
+          if (typeof content !== "string" || !content) continue;
+          const token = visible(content);
+          if (!token) continue;
           text += token;
           controller.enqueue(encoder.encode(event("token", { token })));
           return;

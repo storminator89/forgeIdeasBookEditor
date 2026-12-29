@@ -76,15 +76,16 @@ function DailyGoal({ id }: { id: string }) {
 export default function LibrarySpotlight({
   book,
   visit,
+  muse,
 }: {
+  muse: React.ReactNode;
   book?: LibraryBook;
   visit?: Visit;
 }) {
   const { t } = useI18n();
   const chapter = book && chapterToResume(book.chapters, visit?.id);
   const target =
-    book &&
-    (chapter ? `/books/${book.id}/chapter/${chapter.id}` : `/books/${book.id}`);
+    book && (chapter ? `/books/${book.id}/chapter/${chapter.id}` : `/books/${book.id}`);
   return (
     <section className="library-spotlight" aria-labelledby="spotlight-title">
       <div className="spotlight-copy">
@@ -97,20 +98,18 @@ export default function LibrarySpotlight({
               : t({ de: "Dein Schreibstudio", en: "Your writing studio" })}
         </div>
         <h1 id="spotlight-title">
-          {book?.title ??
-            t({ de: "Eine neue Geschichte.", en: "A new story." })}
+          {book?.title ?? t({ de: "Eine neue Geschichte.", en: "A new story." })}
         </h1>
         <p>
           {chapter ? (
             <>
               {t({ de: "Kapitel", en: "Chapter" })} {chapter.orderIndex + 1}
-              {chapter.title &&
-                !/^(?:Kapitel|Chapter) \d+$/i.test(chapter.title.trim()) && (
-                  <>
-                    <span className="spotlight-separator">·</span>
-                    {chapter.title}
-                  </>
-                )}
+              {chapter.title && !/^(?:Kapitel|Chapter) \d+$/i.test(chapter.title.trim()) && (
+                <>
+                  <span className="spotlight-separator">·</span>
+                  {chapter.title}
+                </>
+              )}
             </>
           ) : book ? (
             t({
@@ -145,6 +144,7 @@ export default function LibrarySpotlight({
               </Link>
             </>
           )}
+          {muse}
         </div>
       </div>
     </section>

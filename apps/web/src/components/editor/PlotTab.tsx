@@ -1,5 +1,7 @@
 "use client";
 
+import SectionHeading from "./SectionHeading";
+
 import { useState, useMemo } from "react";
 import {
     Map,
@@ -20,12 +22,6 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -50,6 +46,7 @@ type PlotTabProps = {
     bookId: string;
     plotPoints: PlotPoint[];
     onEdit: (plotPoint: PlotPoint) => void;
+    onHistory: (target: {item: { file: string; label: string }}) => void;
     onDelete: (id: string) => void;
     onCreate: () => void;
     onSave: (plotPoint: PlotPoint) => void;
@@ -59,6 +56,7 @@ export default function PlotTab({
     bookId,
     plotPoints,
     onEdit,
+    onHistory,
     onDelete,
     onCreate,
     onSave,
@@ -134,69 +132,19 @@ export default function PlotTab({
     return (
         <div className="space-y-6 animate-in fade-in duration-500">
             {/* Header / Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4.5">
-                <Card className="md:col-span-3 relative overflow-hidden bg-card/60 dark:bg-card/35 backdrop-blur-md border border-border/40 shadow-md ">
-                    {/* Candlelight pulsing ambience */}
-                    <div className="absolute inset-0 pointer-events-none opacity-20 bg-gradient-to-tr from-primary/10 via-transparent to-primary/5" />
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-primary/35 via-primary/80 to-primary/35 rounded-l-full" />
-
-                    <CardHeader className="relative z-10 pb-2">
-                        <CardTitle className="text-xl font-sans font-black text-foreground">
-                            {t({
-                                de: "Handlungsübersicht",
-                                en: "Plot overview",
-                            })}
-                        </CardTitle>
-
-                    </CardHeader>
-                    <CardContent className="relative z-10 pt-0">
-                        <div className="flex flex-wrap gap-3 mt-2">
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <Star className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
-                                <span className="font-sans font-black text-foreground">
-                                    {
-                                        plotPoints.filter(
-                                            (p) => p.type === "climax",
-                                        ).length
-                                    }
-                                </span>{" "}
-                                {t({ de: "Höhepunkte", en: "Climaxes" })}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <GitBranch className="h-3.5 w-3.5 text-primary" />
-                                <span className="font-sans font-black text-foreground">
-                                    {
-                                        plotPoints.filter(
-                                            (p) => p.type === "subplot",
-                                        ).length
-                                    }
-                                </span>{" "}
-                                {t({ de: "Nebenplots", en: "Subplots" })}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground bg-background/55 backdrop-blur px-3.5 py-1.5 rounded-full border border-border/40 shadow-sm">
-                                <Calendar className="h-3.5 w-3.5 text-emerald-500" />
-                                <span className="font-sans font-black text-foreground">
-                                    {plotPoints.length}
-                                </span>{" "}
-                                {t({ de: "Ereignisse", en: "Events" })}
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card
-                    className="flex flex-col justify-center items-center p-6 border-dashed border-2 border-border/40 hover:border-primary/50 transition-all duration-300 cursor-pointer bg-card/25 hover:bg-card/45 rounded-xl group relative overflow-hidden shadow-sm hover:shadow-md"
-                    onClick={onCreate}
-                >
-                    <div className="rounded-xl bg-primary/10 border border-primary/20 p-3 mb-3 group-hover:scale-110 transition-transform duration-300">
-                        <Plus className="h-5 w-5 text-primary" />
-                    </div>
-                    <span className="font-sans font-black text-xs uppercase tracking-wider text-foreground">
-                        {t({ de: "Neuer Punkt", en: "New point" })}
-                    </span>
-                </Card>
-            </div>
-
+            <SectionHeading
+                edition={1}
+                title={t({ de: "Handlung", en: "Plot" })}
+                subtitle={t({
+                    de: "Ereignisse, Wendepunkte und Nebenhandlungen",
+                    en: "Events, turning points and subplots",
+                })}
+            >
+                <Button onClick={onCreate}>
+                    <Plus size={16} />
+                    {t({ de: "Neuer Punkt", en: "New point" })}
+                </Button>
+            </SectionHeading>
             {/* AI Assistant */}
             <PlotAIPanel bookId={bookId} onPlotPointCreated={onSave} />
 
@@ -236,7 +184,7 @@ export default function PlotTab({
             </div>
 
             {/* Grid */}
-            <AnimatePresence mode="popLayout">
+            <AnimatePresence initial={false} mode="popLayout">
                 {filteredPoints.length === 0 ? (
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95 }}
@@ -299,26 +247,31 @@ export default function PlotTab({
                                 >
                                     <div
                                         onClick={() => onEdit(point)}
-                                        className="relative h-full bg-card/45 hover:bg-card/85 backdrop-blur-md border border-border/40 hover:border-primary/50 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col group "
+                                        className="story-tile relative h-full bg-card/45 hover:bg-card/85 backdrop-blur-md border border-border/40 hover:border-primary/50 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col group "
                                     >
                                         <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-transparent group-hover:bg-primary/50 transition-colors duration-300" />
                                         <div className="p-5 flex-1 flex flex-col pl-6">
+                                            <div className="plot-number">
+                                                {String(point.orderIndex + 1).padStart(2, "0")}
+                                            </div>
                                             <div className="flex justify-between items-start mb-3">
-                                                <div className="bg-secondary/75 border border-border/30 backdrop-blur-md px-2 py-0.5 rounded-lg text-[9px] font-sans font-black uppercase tracking-wider text-muted-foreground/80 flex items-center gap-1.5 shadow-inner">
+                                                <div className="bg-secondary/75 border border-border/30 backdrop-blur-md px-2 py-0.5 rounded-lg text-[9px] font-sans font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 shadow-inner">
                                                     <TypeIcon className="h-3 w-3 text-primary" />
                                                     {getTypeLabel(point.type)}
                                                 </div>
 
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger
+                                                        aria-label={t(
+                                                            {de:"Aktionen für {{name}}",en:"Actions for {{name}}"},
+                                                            {name:point.title},
+                                                        )}
                                                         render={
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 className="h-8 w-8 rounded-full hover:bg-background/80"
-                                                                onClick={(e) =>
-                                                                    e.stopPropagation()
-                                                                }
+                                                                onClick={(e) => e.stopPropagation()}
                                                             />
                                                         }
                                                     >
@@ -342,12 +295,20 @@ export default function PlotTab({
                                                             })}
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
+                                                            className="text-xs font-sans"
+                                                            onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                onHistory({item: {file: "plot-" + point.id + ".json", label: point.title}});
+                                                            }}
+                                                        >
+                                                            <GitBranch className="mr-2 h-3.5 w-3.5" />
+                                                            {t({de: "Versionsverlauf", en: "Version history"})}
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
                                                             className="text-xs font-sans text-destructive focus:text-destructive"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                onDelete(
-                                                                    point.id,
-                                                                );
+                                                                onDelete(point.id);
                                                             }}
                                                         >
                                                             <Trash2 className="mr-2 h-3.5 w-3.5" />{" "}
@@ -361,7 +322,9 @@ export default function PlotTab({
                                             </div>
 
                                             <h3 className="text-base font-bold font-sans mb-2 text-foreground group-hover:text-primary transition-colors">
-                                                {point.title}
+                                                <button type="button" className="cursor-pointer text-left">
+                                                    {point.title}
+                                                </button>
                                             </h3>
                                             <p className="text-xs font-sans text-muted-foreground line-clamp-4 leading-relaxed italic">
                                                 {point.description || (

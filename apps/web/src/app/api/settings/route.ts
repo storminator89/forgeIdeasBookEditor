@@ -1,4 +1,4 @@
-import { getSettings, updateSettings } from "@/lib/server/settings";
+import { getSettings, updateSettings, clearSettings } from "@/lib/server/settings";
 
 export function GET() {
   return getSettings();
@@ -6,4 +6,8 @@ export function GET() {
 
 export function PATCH(request: Request) {
   return updateSettings(request);
+}
+
+export function DELETE() {
+  return clearSettings();
 }

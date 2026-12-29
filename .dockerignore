@@ -22,3 +22,9 @@ dist-installers
 packages/db/prisma/generated
 **/.env*
 **/*.db*
+
+# Keep local author data out of every build stage.
+**/*.sqlite*
+**/*.studio
+**/.forge-studio
+**/forge-*.bundle

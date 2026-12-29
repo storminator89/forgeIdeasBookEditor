@@ -19,7 +19,7 @@ rmSync(output, { recursive: true, force: true });
 cpSync(standalone, output, {
   recursive: true,
   verbatimSymlinks: true,
-  filter: (source) => !/^\.env(?:\.|$)|\.(?:db|sqlite)(?:-.+)?$/i.test(path.basename(source)),
+  filter: (source) => !/^\.env(?:\.|$)|\.(?:db|sqlite)(?:-.+)?$|\.studio$|^\.forge-studio$|\.bundle$/i.test(path.basename(source)),
 });
 cpSync(path.join(web, ".next/static"), path.join(bundled, ".next/static"), { recursive: true });
 const publicDir = path.join(web, "public");

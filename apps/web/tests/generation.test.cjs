@@ -67,3 +67,25 @@ test("reasoning fields are never used as manuscript text", () => {
   );
   assert.equal(extractAIContent({ choices: [{ text: "legacy" }] }), "legacy");
 });
+
+test("live previews never receive hidden reasoning split across token boundaries", async () => {
+  const tokens = [];
+  const parts = [
+    "<",
+    "tH",
+    "ink",
+    "ing>do not forward",
+    "<think>private</think>",
+    "</thin",
+    "king>Ein <",
+    "em>Wort</",
+    "em>",
+    "<think>unclosed",
+  ];
+  const result = await readGeneration(
+    response(parts.map((content) => chunk({ content }))),
+    (token) => tokens.push(token),
+  );
+  assert.equal(tokens.join(""), "Ein <em>Wort</em>");
+  assert.equal(result, "<p>Ein <em>Wort</em></p>");
+});

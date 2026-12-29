@@ -1,6 +1,10 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import MediaStudio from "@/components/MediaStudio";
+import AISetup from "@/components/AISetup";
+import { manuscriptText } from "@/lib/text-statistics";
+import type { WorkshopOutput } from "@/lib/ai/structured";
 import { readGeneration } from "@/lib/ai/events";
 import {
   Sparkles,
@@ -19,57 +23,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/components/locale-provider";
 
-type Scene = {
-  title: string;
-  type: string;
-  description: string;
-  characters: string[];
-  emotion: string;
-  goal: string;
-  estimatedLength: string;
-};
-
-type ScenePlan = {
-  scenes: Scene[];
-  chapterArc: string;
-  tensionCurve: string;
-};
-
-type AlternativeVariant = {
-  title: string;
-  approach: string;
-  content: string;
-  tone: string;
-  consequences: string;
-  pros: string[];
-  cons: string[];
-};
-
-type Cliffhanger = {
-  title: string;
-  style: string;
-  text: string;
-  setup: string;
-  hook: string;
-  intensity: string;
-};
-
-type WhatIfResult = {
-  scenario: string;
-  immediateEffects: string[];
-  characterImpact: { character: string; impact: string }[];
-  plotConsequences: { event: string; probability: string }[];
-  newConflicts: string[];
-  storyDirection: string;
-  scenarioText?: string;
-  recommendation: string;
-};
+type ScenePlan = WorkshopOutput<"scene-planning">;
+type AlternativeVariant = WorkshopOutput<"alternative-scenes">["variants"][number];
+type Cliffhanger = WorkshopOutput<"cliffhanger">["cliffhangers"][number];
+type WhatIfResult = WorkshopOutput<"what-if">;
 
 type Props = {
   bookId: string;
   chapterId: string;
   chapterTitle: string;
-  chapterSummary: string;
+  provider: {
+    apiKey: string | null;
+    apiEndpoint: string;
+    model: string;
+    inherited?: boolean;
+    updatedAt?: Date | string;
+  } | null;
   currentContent: string;
   onInsertText: (text: string) => void;
 };
@@ -78,12 +47,14 @@ export default function AdvancedAIPanel({
   bookId,
   chapterId,
   chapterTitle,
-  chapterSummary,
+  provider,
   currentContent,
   onInsertText,
 }: Props) {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<"scene" | "alternative" | "cliffhanger" | "dialog" | "whatif">("scene");
+  const [activeTab, setActiveTab] = useState<
+    "scene" | "alternative" | "cliffhanger" | "dialog" | "whatif"
+  >("scene");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,186 +82,170 @@ export default function AdvancedAIPanel({
 
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-  const handleCopy = (text: string, index: number) => {
-    // Strip HTML tags for clipboard
-    const plainText = text.replace(/<[^>]*>/g, "");
-    navigator.clipboard.writeText(plainText);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 2000);
-  };
-
-  // --- Scene Planning ---
-  const handleScenePlanning = async () => {
-    setIsLoading(true);
-    setError(null);
-    setScenePlan(null);
-
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+  const tr = (de: string, en: string) => t({ de, en });
+  const handleCopy = async (text: string, index: number) => {
     try {
-      const response = await fetch(`/api/books/${bookId}/ai/scene-planning`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId, sceneCount }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Generierung fehlgeschlagen");
-      }
-
-      const data = await response.json();
-      setScenePlan(data);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
-    } finally {
-      setIsLoading(false);
+      await navigator.clipboard.writeText(manuscriptText(text));
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+    } catch {
+      setError(
+        tr(
+          "Kopieren nicht möglich. Markiere den Text zum Kopieren.",
+          "Select text to copy it manually.",
+        ),
+      );
     }
   };
 
-  // --- Alternative Scenes ---
-  const handleAlternativeScenes = async () => {
-    if (!sceneDescription.trim()) {
-      setError("Bitte gib eine Szenen-Beschreibung ein");
+  function studio(title: string, text: string, direction?: string) {
+    return (
+      <MediaStudio
+        bookId={bookId}
+        context={() => ({
+          area: "chapter",
+          title: title.slice(0, 200),
+          source: chapterId,
+          text: manuscriptText(text),
+          delivery: direction,
+        })}
+      />
+    );
+  }
+
+  async function generate() {
+    if (abort.current || !provider?.apiKey) return;
+    const prompt =
+      activeTab === "alternative"
+        ? sceneDescription
+        : activeTab === "whatif"
+          ? whatIfScenario
+          : activeTab === "dialog"
+            ? dialogText
+            : undefined;
+    if (prompt !== undefined && !prompt.trim()) {
+      setError(tr("Fülle zuerst das Textfeld aus.", "Please fill in the text field."));
       return;
     }
+    const controller = new AbortController();
+    abort.current = controller;
     setIsLoading(true);
     setError(null);
-    setAlternatives([]);
-
+    const passage = manuscriptText(currentContent).slice(-6000);
+    const common = { chapterId, currentContent: passage };
+    const tasks = {
+      scene: ["scene-planning", { ...common, sceneCount }],
+      alternative: ["alternative-scenes", { ...common, sceneDescription, variantCount }],
+      cliffhanger: ["cliffhanger", { ...common, style: cliffhangerStyle }],
+      dialog: ["inline", { action: "improve_dialog", text: dialogText, context: passage }],
+      whatif: ["what-if", { ...common, scenario: whatIfScenario, explorationDepth }],
+    } as const;
+    const [route, input] = tasks[activeTab];
+    if (activeTab === "dialog") setImprovedDialog("");
     try {
-      const response = await fetch(`/api/books/${bookId}/ai/alternative-scenes`, {
+      const response = await fetch(`/api/books/${bookId}/ai/${route}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId, sceneDescription, variantCount }),
+        signal: controller.signal,
+        body: JSON.stringify({ ...input, providerVersion: provider.updatedAt }),
       });
-
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Generierung fehlgeschlagen");
+        setError(
+          response.status === 429
+            ? tr("Anfragelimit erreicht oder kein Guthaben.", "Rate limit or quota reached.")
+            : response.status === 409
+              ? tr(
+                  "Die KI-Verbindung hat sich geändert. Prüfe deine Einstellungen.",
+                  "The AI connection changed. Check settings.",
+                )
+              : tr(
+                  "Keine vollständige Antwort. Prüfe Modell, Guthaben und Tokenlimit.",
+                  "No complete reply. Check your model, balance and token limit.",
+                ),
+        );
+        return;
       }
-
-      const data = await response.json();
-      setAlternatives(data.variants || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
+      if (activeTab === "dialog") {
+        const answer = await readGeneration(response, (token) =>
+          setImprovedDialog((text) => text + token),
+        );
+        controller.signal.throwIfAborted();
+        setImprovedDialog(answer);
+      } else {
+        const data = await response.json();
+        controller.signal.throwIfAborted();
+        if (activeTab === "scene") setScenePlan(data);
+        if (activeTab === "alternative") setAlternatives(data.variants);
+        if (activeTab === "cliffhanger") setCliffhangers(data.cliffhangers);
+        if (activeTab === "whatif") setWhatIfResult(data);
+      }
+    } catch {
+      if (activeTab === "dialog") setImprovedDialog("");
+      if (!controller.signal.aborted)
+        setError(
+          tr(
+            "Antwort unterbrochen. Versuche es erneut.",
+            "Response interrupted. Please try again.",
+          ),
+        );
     } finally {
+      abort.current = null;
       setIsLoading(false);
     }
+  }
+
+  const codes = {
+    opening: tr("Einstieg", "Opening"),
+    rising: tr("Steigend", "Rising"),
+    falling: tr("Fallend", "Falling"),
+    wave: tr("Wellenförmig", "Waves"),
+    constant: tr("Gleichmäßig", "Steady"),
+    confrontation: tr("Konfrontation", "Confrontation"),
+    resolution: tr("Auflösung", "Resolution"),
+    transition: tr("Übergang", "Transition"),
+    cliffhanger: "Cliffhanger",
+    short: tr("Kurz", "Short"),
+    medium: tr("Mittel", "Medium"),
+    long: tr("Lang", "Long"),
+    low: tr("Gering", "Low"),
+    high: tr("Hoch", "High"),
+    emotional: tr("Emotional", "Emotional"),
+    mystery: tr("Rätsel", "Mystery"),
+    action: "Action",
+    revelation: tr("Enthüllung", "Revelation"),
+    suspense: tr("Spannung", "Suspense"),
   };
-
-  // --- Cliffhanger ---
-  const handleCliffhanger = async () => {
-    setIsLoading(true);
-    setError(null);
-    setCliffhangers([]);
-
-    try {
-      const response = await fetch(`/api/books/${bookId}/ai/cliffhanger`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId, currentContent, style: cliffhangerStyle }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Generierung fehlgeschlagen");
-      }
-
-      const data = await response.json();
-      setCliffhangers(data.cliffhangers || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // --- Dialog Improvement ---
-  const handleDialogImprovement = async () => {
-    if (!dialogText.trim()) {
-      setError("Bitte gib einen Dialog-Text ein");
-      return;
-    }
-    setIsLoading(true);
-    setError(null);
-    setImprovedDialog("");
-
-    try {
-      const response = await fetch(`/api/books/${bookId}/ai/inline`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "improve_dialog",
-          text: dialogText,
-          context: currentContent,
-        }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Generierung fehlgeschlagen");
-      }
-
-      let partial = "";
-      const result = await readGeneration(response, (token) => {
-        partial += token;
-        setImprovedDialog(partial);
-      });
-      setImprovedDialog(result);
-    } catch (err: unknown) {
-      setImprovedDialog("");
-      setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // --- What-If ---
-  const handleWhatIf = async () => {
-    if (!whatIfScenario.trim()) {
-      setError("Bitte gib ein Szenario ein");
-      return;
-    }
-    setIsLoading(true);
-    setError(null);
-    setWhatIfResult(null);
-
-    try {
-      const response = await fetch(`/api/books/${bookId}/ai/what-if`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId, scenario: whatIfScenario, explorationDepth }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Generierung fehlgeschlagen");
-      }
-
-      const data = await response.json();
-      setWhatIfResult(data);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Fehler bei der Generierung");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const tabs = [
     { id: "scene" as const, icon: Film, label: t({ de: "Szenen", en: "Scenes" }) },
     { id: "alternative" as const, icon: Copy, label: t({ de: "Varianten", en: "Variants" }) },
-    { id: "cliffhanger" as const, icon: AlertTriangle, label: t({ de: "Cliffhanger", en: "Cliffhanger" }) },
+    {
+      id: "cliffhanger" as const,
+      icon: AlertTriangle,
+      label: t({ de: "Cliffhanger", en: "Cliffhanger" }),
+    },
     { id: "dialog" as const, icon: MessageSquare, label: t({ de: "Dialog", en: "Dialog" }) },
-    { id: "whatif" as const, icon: HelpCircle, label: t({ de: "Was-wäre-wenn", en: "What-if" }) },
+    {
+      id: "whatif" as const,
+      icon: HelpCircle,
+      label: t({ de: "Was-wäre-wenn", en: "What-if" }),
+    },
   ];
 
   return (
     <div className="flex flex-col h-full">
       {/* Tab Navigation */}
-      <div className="flex border-b overflow-x-auto no-scrollbar">
+      <div className="creative-tabs">
         {tabs.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => { setActiveTab(tab.id); setError(null); }}
+            disabled={isLoading}
+            aria-pressed={activeTab === tab.id}
+            onClick={() => {
+              setActiveTab(tab.id);
+              setError(null);
+            }}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
               activeTab === tab.id
                 ? "border-b-2 border-primary text-primary"
@@ -303,6 +258,25 @@ export default function AdvancedAIPanel({
         ))}
       </div>
 
+      <div className="workshop-status">
+        {provider?.apiKey ? (
+          <span>
+            {provider.model} · {provider.apiEndpoint.split("/")[2]}
+            <br />
+            {tr(
+              "Sendet Buchkontext und bis zu 6.000 Zeichen aus dem Kapitelende. Kosten möglich.",
+              "Sends book context and up to 6,000 characters from the chapter ending. Costs may apply.",
+            )}
+          </span>
+        ) : (
+          <AISetup bookId={provider?.inherited === false ? bookId : undefined} />
+        )}
+        {isLoading && (
+          <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>
+            {tr("Stoppen", "Stop")}
+          </Button>
+        )}
+      </div>
       {/* Content */}
       <div className="flex-1 overflow-auto p-4 space-y-4">
         {error && (
@@ -331,19 +305,31 @@ export default function AdvancedAIPanel({
               </select>
             </div>
 
-            <Button onClick={handleScenePlanning} disabled={isLoading} className="w-full">
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Film className="mr-2 h-4 w-4" />}
+            <Button
+              onClick={generate}
+              disabled={isLoading || !provider?.apiKey}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Film className="mr-2 h-4 w-4" />
+              )}
               {t({ de: "Szenenplan erstellen", en: "Create scene plan" })}
             </Button>
 
             {scenePlan && (
               <div className="space-y-3">
                 <div className="p-3 rounded-md bg-secondary text-sm">
-                  <div className="font-medium mb-1">{t({ de: "Kapitel-Bogen", en: "Chapter arc" })}</div>
+                  <div className="font-medium mb-1">
+                    {t({ de: "Kapitel-Bogen", en: "Chapter arc" })}
+                  </div>
                   <p className="text-muted-foreground">{scenePlan.chapterArc}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{t({ de: "Spannungskurve", en: "Tension curve" })}:</span>
-                    <span className="text-xs font-medium">{scenePlan.tensionCurve}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t({ de: "Spannungskurve", en: "Tension curve" })}:
+                    </span>
+                    <span className="text-xs font-medium">{codes[scenePlan.tensionCurve]}</span>
                   </div>
                 </div>
 
@@ -355,7 +341,9 @@ export default function AdvancedAIPanel({
                           {i + 1}
                         </span>
                         {scene.title}
-                        <span className="text-xs text-muted-foreground ml-auto">{scene.type}</span>
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          {codes[scene.type]}
+                        </span>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs space-y-2">
@@ -365,15 +353,41 @@ export default function AdvancedAIPanel({
                           {scene.emotion}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-secondary text-muted-foreground">
-                          {scene.estimatedLength}
+                          {codes[scene.estimatedLength]}
                         </span>
                       </div>
                       {scene.characters.length > 0 && (
                         <div className="text-muted-foreground">
-                          {t({ de: "Charaktere", en: "Characters" })}: {scene.characters.join(", ")}
+                          {t({ de: "Charaktere", en: "Characters" })}:{" "}
+                          {scene.characters.join(", ")}
                         </div>
                       )}
                       <div className="text-muted-foreground italic">{scene.goal}</div>
+                      <div className="workshop-actions">
+                        {studio(
+                          scene.title,
+                          [scene.description, scene.characters.join(", ")]
+                            .filter(Boolean)
+                            .join("\n"),
+                          scene.emotion,
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isLoading}
+                          onClick={() => {
+                            setSceneDescription(
+                              [scene.title, scene.description, scene.goal]
+                                .join("\n")
+                                .slice(0, 8000),
+                            );
+                            setActiveTab("alternative");
+                            setError(null);
+                          }}
+                        >
+                          {tr("Varianten planen", "Plan variants")}
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
                 ))}
@@ -391,6 +405,8 @@ export default function AdvancedAIPanel({
               </label>
               <textarea
                 value={sceneDescription}
+                disabled={isLoading}
+                maxLength={8000}
                 onChange={(e) => setSceneDescription(e.target.value)}
                 placeholder={t({
                   de: "Beschreibe die Szene, für die du Alternativen möchtest...",
@@ -414,8 +430,16 @@ export default function AdvancedAIPanel({
               </select>
             </div>
 
-            <Button onClick={handleAlternativeScenes} disabled={isLoading} className="w-full">
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />}
+            <Button
+              onClick={generate}
+              disabled={isLoading || !provider?.apiKey}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Copy className="mr-2 h-4 w-4" />
+              )}
               {t({ de: "Varianten generieren", en: "Generate variants" })}
             </Button>
 
@@ -426,21 +450,27 @@ export default function AdvancedAIPanel({
                 </CardHeader>
                 <CardContent className="text-xs space-y-2">
                   <p className="text-muted-foreground">{variant.approach}</p>
-                  <div className="p-2 rounded bg-secondary whitespace-pre-wrap">{variant.content.replace(/<[^>]*>/g, "")}</div>
+                  <div className="p-2 rounded bg-secondary whitespace-pre-wrap">
+                    {manuscriptText(variant.content)}
+                  </div>
+                  {studio(variant.title, variant.content, variant.tone)}
                   <div className="text-muted-foreground">
                     <strong>{t({ de: "Ton", en: "Tone" })}:</strong> {variant.tone}
                   </div>
                   <div className="text-muted-foreground">
-                    <strong>{t({ de: "Konsequenzen", en: "Consequences" })}:</strong> {variant.consequences}
+                    <strong>{t({ de: "Konsequenzen", en: "Consequences" })}:</strong>{" "}
+                    {variant.consequences}
                   </div>
                   {variant.pros.length > 0 && (
                     <div className="text-green-600 dark:text-green-400">
-                      <strong>{t({ de: "Vorteile", en: "Pros" })}:</strong> {variant.pros.join(", ")}
+                      <strong>{t({ de: "Vorteile", en: "Pros" })}:</strong>{" "}
+                      {variant.pros.join(", ")}
                     </div>
                   )}
                   {variant.cons.length > 0 && (
                     <div className="text-red-600 dark:text-red-400">
-                      <strong>{t({ de: "Nachteile", en: "Cons" })}:</strong> {variant.cons.join(", ")}
+                      <strong>{t({ de: "Nachteile", en: "Cons" })}:</strong>{" "}
+                      {variant.cons.join(", ")}
                     </div>
                   )}
                   <div className="flex gap-2">
@@ -458,7 +488,11 @@ export default function AdvancedAIPanel({
                       variant="ghost"
                       onClick={() => handleCopy(variant.content, i)}
                     >
-                      {copiedIndex === i ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedIndex === i ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
                     </Button>
                   </div>
                 </CardContent>
@@ -487,8 +521,16 @@ export default function AdvancedAIPanel({
               </select>
             </div>
 
-            <Button onClick={handleCliffhanger} disabled={isLoading} className="w-full">
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <AlertTriangle className="mr-2 h-4 w-4" />}
+            <Button
+              onClick={generate}
+              disabled={isLoading || !provider?.apiKey}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <AlertTriangle className="mr-2 h-4 w-4" />
+              )}
               {t({ de: "Cliffhanger generieren", en: "Generate cliffhangers" })}
             </Button>
 
@@ -498,17 +540,24 @@ export default function AdvancedAIPanel({
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Zap className="h-4 w-4 text-yellow-500" />
                     {ch.title}
-                    <span className={`text-xs ml-auto px-2 py-0.5 rounded ${
-                      ch.intensity === "high" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
-                      ch.intensity === "medium" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" :
-                      "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                    }`}>
-                      {ch.intensity}
+                    <span
+                      className={`text-xs ml-auto px-2 py-0.5 rounded ${
+                        ch.intensity === "high"
+                          ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                          : ch.intensity === "medium"
+                            ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
+                            : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                      }`}
+                    >
+                      {codes[ch.intensity]}
                     </span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs space-y-2">
-                  <div className="p-2 rounded bg-secondary whitespace-pre-wrap">{ch.text.replace(/<[^>]*>/g, "")}</div>
+                  <div className="p-2 rounded bg-secondary whitespace-pre-wrap">
+                    {manuscriptText(ch.text)}
+                  </div>
+                  {studio(ch.title, ch.text, ch.hook)}
                   <div className="text-muted-foreground">
                     <strong>{t({ de: "Aufbau", en: "Setup" })}:</strong> {ch.setup}
                   </div>
@@ -525,12 +574,12 @@ export default function AdvancedAIPanel({
                       <Sparkles className="mr-1 h-3 w-3" />
                       {t({ de: "Als Kapitelende einfügen", en: "Insert as chapter end" })}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleCopy(ch.text, i)}
-                    >
-                      {copiedIndex === i ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    <Button size="sm" variant="ghost" onClick={() => handleCopy(ch.text, i)}>
+                      {copiedIndex === i ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
                     </Button>
                   </div>
                 </CardContent>
@@ -548,6 +597,8 @@ export default function AdvancedAIPanel({
               </label>
               <textarea
                 value={dialogText}
+                disabled={isLoading}
+                maxLength={8000}
                 onChange={(e) => setDialogText(e.target.value)}
                 placeholder={t({
                   de: "Füge hier den Dialog ein, den du verbessern möchtest...",
@@ -557,8 +608,16 @@ export default function AdvancedAIPanel({
               />
             </div>
 
-            <Button onClick={handleDialogImprovement} disabled={isLoading} className="w-full">
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MessageSquare className="mr-2 h-4 w-4" />}
+            <Button
+              onClick={generate}
+              disabled={isLoading || !provider?.apiKey}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <MessageSquare className="mr-2 h-4 w-4" />
+              )}
               {t({ de: "Dialog verbessern", en: "Improve dialog" })}
             </Button>
 
@@ -571,8 +630,9 @@ export default function AdvancedAIPanel({
                 </CardHeader>
                 <CardContent className="text-xs space-y-2">
                   <div className="p-2 rounded bg-secondary whitespace-pre-wrap">
-                    {improvedDialog.replace(/<[^>]*>/g, "")}
+                    {manuscriptText(improvedDialog)}
                   </div>
+                  {!isLoading && studio(chapterTitle, improvedDialog)}
                   <div className="flex gap-2">
                     <Button
                       size="sm"
@@ -589,7 +649,11 @@ export default function AdvancedAIPanel({
                       variant="ghost"
                       onClick={() => handleCopy(improvedDialog, -1)}
                     >
-                      {copiedIndex === -1 ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedIndex === -1 ? (
+                        <Check className="h-3 w-3" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
                     </Button>
                   </div>
                 </CardContent>
@@ -607,6 +671,8 @@ export default function AdvancedAIPanel({
               </label>
               <textarea
                 value={whatIfScenario}
+                disabled={isLoading}
+                maxLength={8000}
                 onChange={(e) => setWhatIfScenario(e.target.value)}
                 placeholder={t({
                   de: "z.B. 'Was wäre, wenn der Protagonist den Antagonisten nicht besiegt, sondern sich ihm anschließt?'",
@@ -631,8 +697,16 @@ export default function AdvancedAIPanel({
               </select>
             </div>
 
-            <Button onClick={handleWhatIf} disabled={isLoading} className="w-full">
-              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lightbulb className="mr-2 h-4 w-4" />}
+            <Button
+              onClick={generate}
+              disabled={isLoading || !provider?.apiKey}
+              className="w-full"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Lightbulb className="mr-2 h-4 w-4" />
+              )}
               {t({ de: "Szenario erkunden", en: "Explore scenario" })}
             </Button>
 
@@ -640,7 +714,9 @@ export default function AdvancedAIPanel({
               <div className="space-y-3">
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">{t({ de: "Sofortige Auswirkungen", en: "Immediate effects" })}</CardTitle>
+                    <CardTitle className="text-sm">
+                      {t({ de: "Sofortige Auswirkungen", en: "Immediate effects" })}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <ul className="text-xs space-y-1">
@@ -657,7 +733,9 @@ export default function AdvancedAIPanel({
                 {whatIfResult.characterImpact.length > 0 && (
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{t({ de: "Charakter-Auswirkungen", en: "Character impact" })}</CardTitle>
+                      <CardTitle className="text-sm">
+                        {t({ de: "Charakter-Auswirkungen", en: "Character impact" })}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="text-xs space-y-2">
@@ -675,18 +753,24 @@ export default function AdvancedAIPanel({
                 {whatIfResult.plotConsequences.length > 0 && (
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{t({ de: "Handlungs-Konsequenzen", en: "Plot consequences" })}</CardTitle>
+                      <CardTitle className="text-sm">
+                        {t({ de: "Handlungs-Konsequenzen", en: "Plot consequences" })}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="text-xs space-y-2">
                         {whatIfResult.plotConsequences.map((pc, i) => (
                           <div key={i} className="flex items-start gap-2">
-                            <span className={`text-xs px-1.5 py-0.5 rounded ${
-                              pc.probability === "high" ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
-                              pc.probability === "medium" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" :
-                              "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
-                            }`}>
-                              {pc.probability}
+                            <span
+                              className={`text-xs px-1.5 py-0.5 rounded ${
+                                pc.probability === "high"
+                                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                  : pc.probability === "medium"
+                                    ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
+                                    : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
+                              }`}
+                            >
+                              {codes[pc.probability]}
                             </span>
                             {pc.event}
                           </div>
@@ -699,7 +783,9 @@ export default function AdvancedAIPanel({
                 {whatIfResult.newConflicts.length > 0 && (
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{t({ de: "Neue Konflikte", en: "New conflicts" })}</CardTitle>
+                      <CardTitle className="text-sm">
+                        {t({ de: "Neue Konflikte", en: "New conflicts" })}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <ul className="text-xs space-y-1">
@@ -715,19 +801,26 @@ export default function AdvancedAIPanel({
                 )}
 
                 <div className="p-3 rounded-md bg-secondary text-sm">
-                  <div className="font-medium mb-1">{t({ de: "Geschichtsrichtung", en: "Story direction" })}</div>
+                  <div className="font-medium mb-1">
+                    {t({ de: "Geschichtsrichtung", en: "Story direction" })}
+                  </div>
                   <p className="text-muted-foreground text-xs">{whatIfResult.storyDirection}</p>
+                  {!whatIfResult.scenarioText &&
+                    studio(chapterTitle, whatIfResult.storyDirection)}
                 </div>
 
                 {whatIfResult.scenarioText && (
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{t({ de: "Szenario-Text", en: "Scenario text" })}</CardTitle>
+                      <CardTitle className="text-sm">
+                        {t({ de: "Szenario-Text", en: "Scenario text" })}
+                      </CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs space-y-2">
                       <div className="p-2 rounded bg-secondary whitespace-pre-wrap">
-                        {whatIfResult.scenarioText.replace(/<[^>]*>/g, "")}
+                        {manuscriptText(whatIfResult.scenarioText)}
                       </div>
+                      {studio(chapterTitle, whatIfResult.scenarioText)}
                       <Button
                         size="sm"
                         variant="outline"

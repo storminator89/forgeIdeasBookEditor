@@ -1,7 +1,10 @@
 "use client";
+import { draftHeaders } from "@/lib/draft-history";
+import RefineDraft from "./RefineDraft";
+import MediaStudio from "@/components/MediaStudio";
 
 import { useState, useMemo } from "react";
-import { Loader2, Save, X, Sparkles } from "lucide-react";
+import { Loader2, Save, X } from "lucide-react";
 
 import {
     Dialog,
@@ -14,7 +17,6 @@ import {
     Card,
     CardContent,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card";
 import { Globe, MapPin, Box, Lightbulb, Users, Zap, Cpu } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,7 @@ type WorldElement = {
 type WorldElementInput = Omit<WorldElement, "id">;
 
 interface WorldElementFormProps {
+    initialDescription?: string;
     bookId: string;
     worldElement?: WorldElement;
     onSave?: (worldElement: WorldElement) => void;
@@ -38,12 +41,16 @@ interface WorldElementFormProps {
 }
 
 export default function WorldElementForm({
+    initialDescription,
     bookId,
     worldElement,
     onSave,
     onCancel,
 }: WorldElementFormProps) {
     const { t } = useI18n();
+    const [proposal, setProposal] = useState<object>(
+        initialDescription ? { description: initialDescription } : {},
+    );
     const isEditing = !!worldElement;
 
     const worldTypes = useMemo(
@@ -84,26 +91,19 @@ export default function WorldElementForm({
 
     const [name, setName] = useState(worldElement?.name || "");
     const [type, setType] = useState(worldElement?.type || "location");
-    const [description, setDescription] = useState(
-        worldElement?.description || "",
-    );
+    const [description, setDescription] = useState(worldElement?.description || initialDescription || "");
+    const [imageUrl, setImageUrl] = useState(worldElement?.imageUrl || "");
     const [isSaving, setIsSaving] = useState(false);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [aiPrompt, setAiPrompt] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const typeLabel =
-        worldTypes.find((worldType) => worldType.value === type)?.label || type;
+    const typeLabel = worldTypes.find((worldType) => worldType.value === type)?.label || type;
 
     // Filtered types for selection to ensure icon lookup works
-    const SelectedIcon =
-        worldTypes.find((t) => t.value === type)?.icon || Globe;
+    const SelectedIcon = worldTypes.find((t) => t.value === type)?.icon || Globe;
 
     const handleSave = async () => {
         if (!name.trim()) {
-            setError(
-                t({ de: "Name ist erforderlich", en: "Name is required" }),
-            );
+            setError(t({ de: "Name ist erforderlich", en: "Name is required" }));
             return;
         }
 
@@ -115,7 +115,7 @@ export default function WorldElementForm({
                 name: name.trim(),
                 type,
                 description: description || null,
-                imageUrl: worldElement?.imageUrl || null,
+                imageUrl: imageUrl || null,
             };
 
             const url = isEditing
@@ -124,96 +124,22 @@ export default function WorldElementForm({
 
             const response = await fetch(url, {
                 method: isEditing ? "PATCH" : "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: draftHeaders(proposal, body),
                 body: JSON.stringify(body),
             });
 
             if (!response.ok) {
-                throw new Error(
-                    t({ de: "Fehler beim Speichern", en: "Failed to save" }),
-                );
+                throw new Error(t({ de: "Fehler beim Speichern", en: "Failed to save" }));
             }
 
             const savedWorldElement = await response.json();
             onSave?.(savedWorldElement);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
+                err instanceof Error ? err.message : t({ de: "Unbekannter Fehler", en: "Unknown error" }),
             );
         } finally {
             setIsSaving(false);
-        }
-    };
-
-    const handleGenerate = async () => {
-        if (!aiPrompt.trim() && !name.trim()) {
-            setError(
-                t({
-                    de: "Bitte gib einen Namen oder einen Prompt ein.",
-                    en: "Please enter a name or a prompt.",
-                }),
-            );
-            return;
-        }
-
-        setIsGenerating(true);
-        setError(null);
-
-        try {
-            const promptToSend =
-                aiPrompt.trim() ||
-                t(
-                    {
-                        de: 'Erstelle eine Beschreibung für {{type}}: "{{name}}"',
-                        en: 'Create a description for {{type}}: "{{name}}"',
-                    },
-                    { type: typeLabel, name },
-                );
-
-            const response = await fetch(`/api/books/${bookId}/world/ai`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: isEditing ? "enhance" : "generate",
-                    worldElementId: worldElement?.id,
-                    prompt: promptToSend,
-                }),
-            });
-
-            if (!response.ok)
-                throw new Error(
-                    t({
-                        de: "KI-Generierung fehlgeschlagen",
-                        en: "AI generation failed",
-                    }),
-                );
-
-            const data = await response.json();
-            const generated = data.worldElement;
-
-            if (generated) {
-                if (generated.name) setName(generated.name);
-                if (
-                    generated.type &&
-                    worldTypes.some((t) => t.value === generated.type)
-                )
-                    setType(generated.type);
-                if (generated.description)
-                    setDescription(generated.description);
-            }
-        } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : t({
-                          de: "Fehler bei der Generierung",
-                          en: "Error during generation",
-                      }),
-            );
-        } finally {
-            setIsGenerating(false);
         }
     };
 
@@ -244,7 +170,6 @@ export default function WorldElementForm({
                                               en: "New world element",
                                           })}
                                 </DialogTitle>
-
                             </div>
                             <Button
                                 variant="ghost"
@@ -257,38 +182,44 @@ export default function WorldElementForm({
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {/* AI Generation Section */}
-                        <div className="bg-primary/5 rounded-xl p-4 border border-primary/10">
-                            <div className="flex gap-2">
-                                <Input
-                                    placeholder={t({
-                                        de: "Beschreibe, was du erstellen möchtest (oder lass leer für den Namen)...",
-                                        en: "Describe what you'd like to create (or leave empty to use the name)...",
-                                    })}
-                                    value={aiPrompt}
-                                    onChange={(e) =>
-                                        setAiPrompt(e.target.value)
-                                    }
-                                    className="bg-background/50 border-primary/20 focus-visible:ring-primary/30"
-                                    onKeyDown={(e) =>
-                                        e.key === "Enter" && handleGenerate()
-                                    }
-                                />
-                                <Button
-                                    onClick={handleGenerate}
-                                    disabled={isGenerating}
-                                    className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-md shadow-indigo-500/20"
-                                >
-                                    {isGenerating ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <Sparkles className="h-4 w-4" />
-                                    )}
+                        <MediaStudio
+                            bookId={bookId}
+                            context={() => ({
+                                area: "world",
+                                source: worldElement?.id,
+                                title: name,
+                                text: description || name,
+                                description: [typeLabel, description].filter(Boolean).join("\n"),
+                                apply: (url, origin) => {
+                                    setProposal((prev) => ({
+                                        ...prev,
+                                        imageUrl: origin === "ai" ? url : undefined,
+                                    }));
+                                    setImageUrl(url);
+                                    return true;
+                                },
+                            })}
+                        />
+                        {imageUrl && (
+                            <div>
+                                <img className="media-preview-world" alt={name} src={imageUrl} />
+                                <Button variant="ghost" type="button" onClick={() => setImageUrl("")}>
+                                    {t({ de: "Bild entfernen", en: "Remove image" })}
                                 </Button>
                             </div>
-
-                        </div>
-
+                        )}
+                        <RefineDraft
+                            bookId={bookId}
+                            kind="worldElement"
+                            id={worldElement?.id}
+                            current={{ name, type, description }}
+                            apply={(patch) => {
+                                setProposal((prev) => ({ ...prev, ...patch }));
+                                if (patch.name !== undefined) setName(patch.name);
+                                if (patch.type !== undefined) setType(patch.type);
+                                if (patch.description !== undefined) setDescription(patch.description);
+                            }}
+                        />
                         <div className="space-y-4">
                             {/* Type Selection */}
                             <div className="grid grid-cols-3 gap-2">
@@ -298,9 +229,7 @@ export default function WorldElementForm({
                                     return (
                                         <div
                                             key={worldType.value}
-                                            onClick={() =>
-                                                setType(worldType.value)
-                                            }
+                                            onClick={() => setType(worldType.value)}
                                             className={cn(
                                                 "cursor-pointer rounded-lg border p-3 flex flex-col items-center justify-center gap-2 transition-all duration-200",
                                                 isSelected
@@ -309,9 +238,7 @@ export default function WorldElementForm({
                                             )}
                                         >
                                             <Icon className="h-5 w-5" />
-                                            <span className="text-xs font-medium">
-                                                {worldType.label}
-                                            </span>
+                                            <span className="text-xs font-medium">{worldType.label}</span>
                                         </div>
                                     );
                                 })}
@@ -319,16 +246,12 @@ export default function WorldElementForm({
 
                             {/* Name */}
                             <div className="space-y-2">
-                                <label className="text-sm font-medium">
-                                    {t({ de: "Name", en: "Name" })}
-                                </label>
+                                <label className="text-sm font-medium">{t({ de: "Name", en: "Name" })}</label>
                                 <div className="relative">
                                     <SelectedIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         value={name}
-                                        onChange={(e) =>
-                                            setName(e.target.value)
-                                        }
+                                        onChange={(e) => setName(e.target.value)}
                                         placeholder={t({
                                             de: "Name des Elements",
                                             en: "Element name",
@@ -348,9 +271,7 @@ export default function WorldElementForm({
                                 </label>
                                 <textarea
                                     value={description}
-                                    onChange={(e) =>
-                                        setDescription(e.target.value)
-                                    }
+                                    onChange={(e) => setDescription(e.target.value)}
                                     placeholder={t({
                                         de: "Detaillierte Beschreibung...",
                                         en: "Detailed description...",

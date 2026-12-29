@@ -1,14 +1,19 @@
 "use client";
+import ProjectBackup from "@/components/ProjectBackup";
+
+import Muse from "@/components/Muse";
+import SampleBook from "@/components/SampleBook";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
   ArrowUpRight,
   BookOpen,
   ChevronDown,
+  Download,
   Heart,
   LayoutGrid,
   List,
@@ -42,6 +47,7 @@ import { useI18n } from "@/components/locale-provider";
 import {
   chapterToResume,
   collectBooks,
+  coverEdition,
   genres,
   projectWords,
   readVisit,
@@ -73,6 +79,7 @@ export default function BooksPage() {
 
 function Collection({ shelf }: { shelf: Shelf }) {
   const { t, intlLocale } = useI18n();
+  const router = useRouter();
   const [books, setBooks] = useState<Book[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -253,19 +260,38 @@ function Collection({ shelf }: { shelf: Shelf }) {
     }
   };
 
+  const brainstorm = (
+    <Muse
+      area="library"
+      onIdea={(answer) => {
+        try {
+          sessionStorage.setItem("forge-wizard-idea", answer);
+          router.push("/books/new?mode=idea" as Route);
+        } catch {
+          toast.error(
+            t({ de: "Bitte kopiere die Idee manuell.", en: "Copy the idea manually." }),
+          );
+        }
+      }}
+    />
+  );
   return (
     <main className="library-page">
       {shelf === "all" && !isLoading && !loadError && (
         <LibrarySpotlight
+          muse={brainstorm}
           book={latest}
           visit={latest && visits.get(latest.id)}
         />
       )}
       {empty ? (
         <section className="starter-grid" aria-labelledby="genres-title">
-          <h2 id="genres-title">
-            {t({ de: "Mit einem Genre starten", en: "Start with a genre" })}
-          </h2>
+          <header className="starter-heading">
+            <h2 id="genres-title">
+              {t({ de: "Mit einem Genre starten", en: "Start with a genre" })}
+            </h2>
+            <SampleBook />
+          </header>
           <div>
             {genres.map((item, index) => (
               <Link
@@ -287,6 +313,7 @@ function Collection({ shelf }: { shelf: Shelf }) {
               {shelfTitle}
               {!isLoading && !loadError && <span>{filtered.length}</span>}
             </h2>
+            {shelf !== "all" && brainstorm}
             <Link href="/books/new" className={buttonVariants()}>
               <Plus size={18} /> {t({ de: "Neues Buch", en: "New book" })}
             </Link>
@@ -336,9 +363,7 @@ function Collection({ shelf }: { shelf: Shelf }) {
                 value={genre}
                 onChange={(event) => setGenre(event.target.value)}
               >
-                <option value="">
-                  {t({ de: "Alle Genres", en: "All genres" })}
-                </option>
+                <option value="">{t({ de: "Alle Genres", en: "All genres" })}</option>
                 {genreOptions.map((option) => (
                   <option key={option}>{option}</option>
                 ))}
@@ -387,7 +412,10 @@ function Collection({ shelf }: { shelf: Shelf }) {
               t(
                 filtered.length === 1
                   ? { de: "Ein Buchprojekt gefunden", en: "One book project found" }
-                  : { de: "{{count}} Buchprojekte gefunden", en: "{{count}} book projects found" },
+                  : {
+                      de: "{{count}} Buchprojekte gefunden",
+                      en: "{{count}} book projects found",
+                    },
                 { count: filtered.length },
               )}
           </div>
@@ -444,10 +472,7 @@ function Collection({ shelf }: { shelf: Shelf }) {
                   {t({ de: "Filter zurücksetzen", en: "Reset filters" })}
                 </Button>
               ) : (
-                <Link
-                  href="/books"
-                  className={buttonVariants({ variant: "outline" })}
-                >
+                <Link href="/books" className={buttonVariants({ variant: "outline" })}>
                   {t({ de: "Zur Bibliothek", en: "Back to library" })}
                 </Link>
               )}
@@ -482,19 +507,29 @@ function Collection({ shelf }: { shelf: Shelf }) {
             <DialogDescription>
               {t(
                 {
-                  de: "„{{title}}“ und alle zugehörigen Kapitel, Charaktere und Weltelemente werden unwiderruflich gelöscht.",
-                  en: "“{{title}}” and all its chapters, characters and world elements will be permanently deleted.",
+                  de: "„{{title}}“ wird mit allen Kapiteln, Figuren, Weltelementen und dem gesamten Git-Verlauf unwiderruflich gelöscht.",
+                  en: "“{{title}}”, all chapters, characters, world elements and the entire Git history will be permanently deleted.",
                 },
                 { title: deleteBook?.title || "" },
               )}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={isDeleting}
-              onClick={() => setDeleteBook(null)}
+          {deleteBook && !isDeleting && <ProjectBackup bookId={deleteBook.id} />}
+          {deleteBook && !isDeleting && (
+            <a
+              className={buttonVariants({ variant: "outline" })}
+              href={`/api/books/${deleteBook.id}/history?export=bundle`}
+              download
             >
+              <Download />
+              {t({
+                de: "Git-Verlauf mit Notizen sichern",
+                en: "Save Git history including notes",
+              })}
+            </a>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={isDeleting} onClick={() => setDeleteBook(null)}>
               {t({ de: "Behalten", en: "Keep book" })}
             </Button>
             <Button
@@ -542,18 +577,9 @@ function BookEntry({
       <Link
         className="book-open-link"
         href={`/books/${book.id}` as Route}
-        aria-label={t(
-          { de: "{{title}} öffnen", en: "Open {{title}}" },
-          { title },
-        )}
       >
-        <div className="book-art-stage">
-          <BookCover
-            title={title}
-            genre={book.genre}
-            coverUrl={book.coverUrl}
-            decorative
-          />
+        <div className="book-art-stage" data-edition={coverEdition(title, book.genre)}>
+          <BookCover title={title} genre={book.genre} coverUrl={book.coverUrl} decorative />
         </div>
         <div className="book-details">
           <div className="book-genre">
@@ -562,8 +588,7 @@ function BookEntry({
           <h3 title={title}>{title}</h3>
           <div className="book-meta">
             <span>
-              {count}{" "}
-              {t({ de: "Kapitel", en: count === 1 ? "chapter" : "chapters" })}
+              {count} {t({ de: "Kapitel", en: count === 1 ? "chapter" : "chapters" })}
             </span>
             <span>
               {words.toLocaleString(intlLocale)}{" "}
@@ -575,9 +600,7 @@ function BookEntry({
           </div>
         </div>
         <div className="book-date">
-          <span data-state={complete ? "done" : words ? "writing" : "draft"}>
-            {status}
-          </span>
+          <span data-state={complete ? "done" : words ? "writing" : "draft"}>{status}</span>
           <time dateTime={book.updatedAt}>
             {new Date(book.updatedAt).toLocaleDateString(intlLocale, {
               day: "numeric",
@@ -591,10 +614,7 @@ function BookEntry({
         className="favorite-book"
         aria-pressed={favorite}
         onClick={onFavorite}
-        aria-label={t(
-          { de: "{{title}} als Favorit", en: "Favorite {{title}}" },
-          { title },
-        )}
+        aria-label={t({ de: "{{title}} als Favorit", en: "Favorite {{title}}" }, { title })}
         title={
           favorite
             ? t({ de: "Aus Favoriten entfernen", en: "Remove from favorites" })
@@ -616,18 +636,12 @@ function BookEntry({
         <DropdownMenuContent align="end" className="w-56">
           {chapter && (
             <DropdownMenuItem
-              render={
-                <Link
-                  href={`/books/${book.id}/chapter/${chapter.id}` as Route}
-                />
-              }
+              render={<Link href={`/books/${book.id}/chapter/${chapter.id}` as Route} />}
             >
               <PenLine /> {t({ de: "Weiterschreiben", en: "Keep writing" })}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            render={<Link href={`/books/${book.id}?tab=preview` as Route} />}
-          >
+          <DropdownMenuItem render={<Link href={`/books/${book.id}?tab=preview` as Route} />}>
             <BookOpen /> {t({ de: "Buchvorschau", en: "Book preview" })}
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
