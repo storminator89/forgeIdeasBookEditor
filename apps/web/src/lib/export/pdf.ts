@@ -1,89 +1,140 @@
-import { type Manuscript, slugify, resolveUrl } from "./shared";
+import {
+  type Manuscript,
+  collectArtwork,
+  fileStem,
+  MissingGlyph,
+} from "./shared";
 import { jsPDF } from "jspdf";
 
+const cuts = [
+  ["Regular", "normal"],
+  ["Semibold", "bold"],
+  ["It", "italic"],
+  ["SemiboldIt", "bolditalic"],
+] as const;
+type Style = (typeof cuts)[number][1];
+
+async function loadType(pdf: jsPDF) {
+  await Promise.all(
+    cuts.map(async ([name, style]) => {
+      const file = "SourceSerif4-" + name + ".ttf";
+      const response = await fetch("/atelier/" + file);
+      if (!response.ok) throw Error("Print font unavailable");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let data = "";
+      for (let i = 0; i < bytes.length; i += 16384) {
+        data += String.fromCharCode(...bytes.subarray(i, i + 16384));
+      }
+      pdf.addFileToVFS(file, btoa(data));
+      pdf.addFont(file, "Source", style, undefined, "Identity-H");
+    }),
+  );
+}
+
+const clean = (text: string) =>
+  text
+    .normalize("NFC")
+    .replace(/[\u200b\u00ad\uFEFF]/g, "")
+    .replace(/[\t\r\u202f\u2007\u2009\u00a0]/g, " ");
+
 export async function exportBook({
-  bookId,
-  bookTitle,
-  author,
+  bookTitle: title,
+  author: byline,
   language,
   coverUrl,
   hideCoverText,
+  paper = "a4",
+  excerpt = false,
   chapters: chapterEntries,
 }: Manuscript) {
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-
-  // Helper to preload an image and get its dimensions
-  const loadImage = (src: string): Promise<{ dataUrl: string; width: number; height: number } | null> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0);
-          try {
-            const dataUrl = canvas.toDataURL("image/jpeg");
-            resolve({ dataUrl, width: img.naturalWidth, height: img.naturalHeight });
-            return;
-          } catch (e) {
-            console.error("Canvas export failed for PDF image preloading:", e);
-          }
-        }
-        resolve({ dataUrl: src, width: img.naturalWidth, height: img.naturalHeight });
-      };
-      img.onerror = () => {
-        resolve(null);
-      };
-      img.src = resolveUrl(src);
-    });
-  };
-
-  // A4 page parameters with Golden Ratio margins
-  const W = 210;
-  const H = 297;
-  const marginLeft = 30; // Bindungskante (Gutter margin)
-  const marginRight = 25;
-  const marginTop = 25;
-  const marginBottom = 25;
-  const contentW = W - marginLeft - marginRight;
-
-  // Typography variables
-  const bodySize = 10.5;
-  const bodyLeading = 5.2; // space in mm
-  const indentFirstLine = 0; // Remove indentations completely for clean modern block paragraphs!
-  const paraSpacing = 2.5; // Small elegant vertical gap between paragraphs to distinguish them!
-
-  const chapterContents = chapterEntries.map(({ title, content }) => ({ title, html: content }));
-  // ── Fetch and Preload all images in the book ──
-  const imageCache = new Map<string, { dataUrl: string; width: number; height: number }>();
-  const allSrcs = new Set<string>();
-  for (const ch of chapterContents) {
-    const tmp = document.createElement("div");
-    tmp.innerHTML = ch.html;
-    const images = Array.from(tmp.querySelectorAll("img"));
-    for (const img of images) {
-      const src = img.getAttribute("src");
-      if (src) allSrcs.add(src);
-    }
-  }
-
-  await Promise.all(
-    Array.from(allSrcs).map(async (src) => {
-      const data = await loadImage(src);
-      if (data) {
-        imageCache.set(src, data);
-      }
+  const german = language.startsWith("de");
+  const chapterName = german ? "Kapitel" : "Chapter";
+  const sampleName = german ? "Leseprobe" : "Sample";
+  const bookTitle = clean(title);
+  const author = clean(byline);
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: paper,
+    compress: true,
+    putOnlyUsedFonts: true,
+  });
+  const [, art] = await Promise.all([
+    loadType(pdf),
+    collectArtwork(chapterEntries, coverUrl),
+  ]);
+  pdf.setProperties({ title: bookTitle, author, creator: "Forge Studio" });
+  const { width: W, height: H } = pdf.internal.pageSize;
+  const compact = paper === "a5";
+  const left = compact ? 17 : 27;
+  const right = W - left;
+  const top = compact ? 20 : 26;
+  const bottom = H - top + 1;
+  const column = right - left;
+  const center = W / 2;
+  const ink = "#16283C",
+    gold = "#855922",
+    grey = "#4B5968";
+  const bodySize = compact ? 10.9 : 11.6;
+  const leading = compact ? 5.2 : 5.8;
+  const chapterContents = chapterEntries.map(
+    ({ title, content, number }, i) => ({
+      title: clean(title),
+      html: content,
+      number: number ?? i + 1,
     }),
   );
+
+  const font = (size: number, style: Style = "normal", color = ink) => {
+    pdf.setFont("Source", style);
+    pdf.setFontSize(size);
+    pdf.setTextColor(color);
+  };
+  // jsPDF otherwise drops the rest of a line after the first missing glyph.
+  // Stop before downloading a damaged manuscript. The UI offers EPUB or Word.
+  const verified = new Map<string, Set<string>>();
+  const print = (
+    text: string,
+    x: number,
+    y: number,
+    align: "center" | "left" | "right" = "left",
+  ) => {
+    if (!text) return;
+    const face = pdf.getFont();
+    let seen = verified.get(face.fontStyle);
+    if (!seen) verified.set(face.fontStyle, (seen = new Set()));
+    for (const char of text) {
+      if (seen.has(char)) continue;
+      if (
+        char.length > 1 ||
+        !face.metadata.characterToGlyph(char.charCodeAt(0))
+      )
+        throw new MissingGlyph(char);
+      seen.add(char);
+    }
+    pdf.text(text, x, y, { align });
+  };
+  const measure = (str: string) => pdf.getTextWidth(str);
+  const short = (str: string, width: number) => {
+    if (measure(str) <= width) return str;
+    const line: string = pdf.splitTextToSize(str, width - measure("…"))[0];
+    return line.trimEnd() + "…";
+  };
+  const rule = (y: number) => {
+    pdf.setDrawColor(gold);
+    pdf.setLineWidth(0.23);
+    pdf.line(center - 14, y, center - 2.8, y);
+    pdf.line(center + 2.8, y, center + 14, y);
+    pdf.setFillColor(gold);
+    pdf.triangle(center, y - 1, center + 1, y, center, y + 1, "F");
+    pdf.triangle(center, y - 1, center - 1, y, center, y + 1, "F");
+  };
 
   // HTML parser elements
   type TextRunType = { text: string; bold?: boolean; italic?: boolean };
   type Block =
     | { type: "h1" | "h2" | "h3"; runs: TextRunType[] }
-    | { type: "p"; runs: TextRunType[]; indent?: boolean }
+    | { type: "p"; runs: TextRunType[] }
     | { type: "quote"; runs: TextRunType[] }
     | { type: "li"; runs: TextRunType[]; ordered?: boolean; index?: number }
     | { type: "hr" }
@@ -92,7 +143,7 @@ export async function exportBook({
   const parseRuns = (node: Node): TextRunType[] => {
     const runs: TextRunType[] = [];
     if (node.nodeType === Node.TEXT_NODE) {
-      const t = node.textContent || "";
+      const t = clean(node.textContent || "");
       if (t) runs.push({ text: t });
       return runs;
     }
@@ -101,8 +152,10 @@ export async function exportBook({
     const tag = el.tagName.toLowerCase();
     const childRuns = Array.from(el.childNodes).flatMap(parseRuns);
 
-    if (tag === "strong" || tag === "b") return childRuns.map((r) => ({ ...r, bold: true }));
-    if (tag === "em" || tag === "i") return childRuns.map((r) => ({ ...r, italic: true }));
+    if (tag === "strong" || tag === "b")
+      return childRuns.map((r) => ({ ...r, bold: true }));
+    if (tag === "em" || tag === "i")
+      return childRuns.map((r) => ({ ...r, italic: true }));
     if (tag === "br") return [{ text: "\n" }];
     return childRuns;
   };
@@ -137,10 +190,15 @@ export async function exportBook({
         });
       } else if (tag === "ol") {
         Array.from(child.querySelectorAll("li")).forEach((li, i) => {
-          blocks.push({ type: "li", runs: parseRuns(li), ordered: true, index: i + 1 });
+          blocks.push({
+            type: "li",
+            runs: parseRuns(li),
+            ordered: true,
+            index: i + 1,
+          });
         });
       } else if (tag === "hr") blocks.push({ type: "hr" });
-      else if (tag === "p" || tag === "div") blocks.push({ type: "p", runs, indent: true });
+      else if (tag === "p" || tag === "div") blocks.push({ type: "p", runs });
       else {
         if (runs.length) blocks.push({ type: "p", runs });
       }
@@ -161,465 +219,322 @@ export async function exportBook({
     return merged;
   };
 
-  const chapterStartPages: number[] = [];
-
-  const renderChapters = (startPage: number) => {
-    let y = marginTop;
-    let pageNum = startPage;
-
-    const addPage = (opener = false) => {
-      pageNum++;
-      pdf.addPage();
-
-      // Centered footer page number
-      pdf.setFont("times", "normal");
-      pdf.setFontSize(9);
-      pdf.setTextColor(140);
-      pdf.text(String(pageNum), W / 2, H - 12, { align: "center" });
-
-      // Running headers (alternating left/right)
-      // Suppressed on chapter start pages!
-      if (!opener) {
-        const isEven = pageNum % 2 === 0;
-        const headerText = isEven ? bookTitle : currentChapterTitle;
-
-        pdf.setFont("times", "italic");
-        pdf.setFontSize(8.5);
-        pdf.setTextColor(140);
-        pdf.text(headerText, W / 2, marginTop - 10, { align: "center" });
-
-        pdf.setDrawColor(225);
-        pdf.setLineWidth(0.25);
-        pdf.line(marginLeft, marginTop - 7, W - marginRight, marginTop - 7);
-      }
-
-      // Reset text color to black for subsequent body text
-      pdf.setTextColor(0);
-      y = marginTop;
-    };
-
-    const needSpace = (mm: number) => {
-      if (y + mm > H - marginBottom) {
-        addPage();
-        return true;
-      }
-      return false;
-    };
-
-    const renderRuns = (
-      runs: TextRunType[],
-      x: number,
-      maxWidth: number,
-      fontSize: number,
-      lineH: number,
-      firstLineIndent?: number,
-      isDropCapParagraph?: boolean,
-    ) => {
-      runs = mergeRuns(runs);
-      let lineStartX = x;
-      const line: { style: string; text: string; width: number }[] = [];
-      let lineWidth = 0;
-      let lineCount = 0;
-
-      // 1. Pre-calculate drop cap dimensions and strip the first letter from runs
-      let capW = 0;
-      let firstLetter = "";
-      let processedRuns = runs.map((r) => ({ ...r }));
-
-      if (isDropCapParagraph && processedRuns.length > 0) {
-        // Find the first non-empty text run and its first non-whitespace character
-        for (let i = 0; i < processedRuns.length; i++) {
-          const text = processedRuns[i].text;
-          const trimmedIdx = text.search(/\S/);
-          if (trimmedIdx !== -1) {
-            firstLetter = text.charAt(trimmedIdx);
-            processedRuns[i].text = text.slice(0, trimmedIdx) + text.slice(trimmedIdx + 1);
-
-            pdf.setFont("times", "bold");
-            pdf.setFontSize(22);
-            capW = pdf.getTextWidth(firstLetter) + 1.5;
-            break;
+  // Plan each paragraph before drawing, so the first or last line need not
+  // be stranded at a page break. A word can contain bold and regular runs.
+  type Segment = { text: string; width: number; style: Style };
+  const linesFor = (runs: TextRunType[], size: number, width: number) => {
+    const lines: Segment[][] = [];
+    let line: Segment[] = [],
+      word: Segment[] = [];
+    let used = 0,
+      pending = 0;
+    let gap: Segment | undefined;
+    function put(part: Segment) {
+      const last = line.at(-1);
+      if (last && last.style === part.style) {
+        last.text += part.text;
+        last.width += part.width;
+      } else line.push({ ...part });
+      used += part.width;
+    }
+    function finishLine() {
+      lines.push(line);
+      line = [];
+      used = 0;
+      gap = undefined;
+    }
+    function finishWord() {
+      if (!word.length) return;
+      if (line.length && used + (gap?.width ?? 0) + pending > width)
+        finishLine();
+      if (line.length && gap) put(gap);
+      for (const part of word) {
+        if (pending <= width) put(part);
+        else {
+          font(size, part.style);
+          for (const char of part.text) {
+            const w = measure(char);
+            if (used && used + w > width) finishLine();
+            put({ style: part.style, text: char, width: w });
           }
         }
       }
-
-      // 2. Draw the drop cap once at the starting position
-      if (capW > 0) {
-        pdf.setFont("times", "bold");
-        pdf.setFontSize(22);
-        pdf.setTextColor(180, 83, 9); // Gold/amber drop cap color
-        pdf.text(firstLetter, x, y + 4.5); // Drop cap baseline alignment
-
-        pdf.setFont("times", "normal");
-        pdf.setFontSize(fontSize);
-        pdf.setTextColor(0);
-      }
-
-      // 3. Set up indentation for drop cap or first line indent
-      if (capW > 0) {
-        lineStartX = x + capW;
-      } else if (firstLineIndent) {
-        lineStartX = x + firstLineIndent;
-      }
-
-      const flushLine = (force = false) => {
-        if (!line.length && !force) return;
-        needSpace(lineH);
-        pdf.setFontSize(fontSize);
-        pdf.setTextColor(0);
-        let cursor = lineStartX;
-        for (const segment of line) {
-          pdf.setFont("times", segment.style);
-          pdf.text(segment.text, cursor, y);
-          cursor += segment.width;
-        }
-        y += lineH;
-        line.length = 0;
-        lineWidth = 0;
-        lineCount++;
-        lineStartX = x + (lineCount < 2 ? capW : 0);
-      };
-
-      for (const run of processedRuns) {
-        const style = run.bold ? (run.italic ? "bolditalic" : "bold") : run.italic ? "italic" : "normal";
-        for (const word of run.text.split(/(\n|[^\S\n]+)/)) {
-          if (!word) continue;
-          if (word === "\n") {
-            flushLine(true);
-            continue;
+      pending = 0;
+      word = [];
+      gap = undefined;
+    }
+    for (const run of mergeRuns(runs)) {
+      const style = run.bold
+        ? run.italic
+          ? "bolditalic"
+          : "bold"
+        : run.italic
+          ? "italic"
+          : "normal";
+      for (const text of run.text.match(/\n|[^\S\n]+|\S+/gu) ?? []) {
+        if (!text.trim()) {
+          finishWord();
+          if (text === "\n") finishLine();
+          else if (line.length) {
+            font(size, style);
+            gap = { text: " ", width: measure(" "), style };
           }
-          pdf.setFont("times", style);
-          pdf.setFontSize(fontSize);
-          const width = pdf.getTextWidth(word);
-          if (lineWidth + width > maxWidth - (lineStartX - x)) {
-            flushLine();
-            if (!word.trim()) continue;
-          }
-          const last = line.at(-1);
-          if (last?.style === style) {
-            last.text += word;
-            last.width += width;
-          } else {
-            line.push({ style, text: word, width });
-          }
-          lineWidth += width;
+        } else {
+          font(size, style);
+          const part = { text, style, width: measure(text) } as const;
+          word.push(part);
+          pending += part.width;
         }
-      }
-      flushLine();
-    };
-
-    let currentChapterTitle = "";
-
-    for (let ci = 0; ci < chapterContents.length; ci++) {
-      const ch = chapterContents[ci];
-      currentChapterTitle = ch.title;
-
-      // Start chapters on a fresh page (except the first)
-      if (ci > 0) {
-        addPage(true);
-      }
-
-      chapterStartPages[ci] = pageNum;
-
-      // 1. Centered Chapter Header at 1/3 down the page
-      y = marginTop + 15;
-
-      // Roman numerals
-      pdf.setFont("times", "bold");
-      pdf.setFontSize(10.5);
-      pdf.setTextColor(140);
-      pdf.text(`K A P I T E L   ${ci + 1}`, W / 2, y, { align: "center" });
-      y += 8;
-
-      // Gold ornament flourish (drawn as premium vector diamond rule to support standard PDF encoding)
-      pdf.setFillColor(180, 83, 9);
-      pdf.setDrawColor(180, 83, 9);
-      pdf.setLineWidth(0.3);
-      const cx = W / 2;
-      const cy = y;
-      const r = 0.85; // diamond radius
-      pdf.triangle(cx, cy - r, cx + r, cy, cx, cy + r, "F");
-      pdf.triangle(cx, cy - r, cx - r, cy, cx, cy + r, "F");
-      pdf.line(cx - 15, cy, cx - r - 1.5, cy);
-      pdf.line(cx + r + 1.5, cy, cx + 15, cy);
-      y += 8;
-
-      // Clean Chapter Title without "Kapitel X:" prefix if it exists
-      const cleanTitle = ch.title.replace(/^Kapitel\s+\d+:\s*/i, "").trim();
-      pdf.setFont("times", "bold");
-      pdf.setFontSize(18);
-      pdf.setTextColor(30);
-      const titleLines = pdf.splitTextToSize(cleanTitle, contentW - 20);
-      pdf.text(titleLines, W / 2, y, { align: "center" });
-      y += titleLines.length * 8 + 15; // Gap before text starts
-
-      // Reset color to black
-      pdf.setTextColor(0);
-
-      // 2. Render Chapter Blocks on the same page!
-      const blocks = parseHtml(ch.html);
-
-      // Skip the first block if it is a heading and matches the chapter title to avoid duplicate title rendering
-      let startBlockIdx = 0;
-      if (
-        blocks.length > 0 &&
-        (blocks[0].type === "h1" || blocks[0].type === "h2" || blocks[0].type === "h3") &&
-        blocks[0].runs
-          .map((r) => r.text)
-          .join("")
-          .trim() === ch.title.trim()
-      ) {
-        startBlockIdx = 1;
-      }
-
-      for (let bi = startBlockIdx; bi < blocks.length; bi++) {
-        const block = blocks[bi];
-
-        if (block.type === "img") {
-          const imgData = imageCache.get(block.src);
-          if (imgData) {
-            const aspect = imgData.width / imgData.height;
-            let imgW = contentW;
-            let imgH = imgW / aspect;
-
-            if (imgH > 75) {
-              imgH = 75;
-              imgW = imgH * aspect;
-            }
-
-            needSpace(imgH + 5);
-
-            const xOffset = marginLeft + (contentW - imgW) / 2;
-            const ext = imgData.dataUrl.includes("image/png") ? "PNG" : "JPEG";
-            try {
-              pdf.addImage(imgData.dataUrl, ext, xOffset, y, imgW, imgH);
-            } catch (e) {
-              console.error("Failed to add image to PDF:", e);
-            }
-            y += imgH + 5;
-          }
-          continue;
-        }
-
-        if (block.type === "hr") {
-          needSpace(10);
-          y += 3;
-          pdf.setFillColor(180, 83, 9);
-          pdf.setDrawColor(180, 83, 9);
-          pdf.setLineWidth(0.3);
-          const cx = W / 2;
-          const cy = y;
-          const r = 0.85;
-          pdf.triangle(cx, cy - r, cx + r, cy, cx, cy + r, "F");
-          pdf.triangle(cx, cy - r, cx - r, cy, cx, cy + r, "F");
-          pdf.line(cx - 15, cy, cx - r - 1.5, cy);
-          pdf.line(cx + r + 1.5, cy, cx + 15, cy);
-          y += 7;
-          continue;
-        }
-
-        if (block.type === "h1" || block.type === "h2" || block.type === "h3") {
-          const sizes = { h1: 15, h2: 13, h3: 11 };
-          const sz = sizes[block.type];
-          needSpace(sz / 2.2 + bodyLeading);
-          y += sz / 4;
-          pdf.setFont("times", "bold");
-          pdf.setFontSize(sz);
-          pdf.setTextColor(30);
-          const text = block.runs.map((r) => r.text).join("");
-          const splitLines = pdf.splitTextToSize(text, contentW);
-          for (const line of splitLines) {
-            needSpace(sz / 2.2);
-            pdf.text(line, marginLeft, y);
-            y += sz / 2.2;
-          }
-          pdf.setTextColor(0);
-          y += 4;
-          continue;
-        }
-
-        if (block.type === "quote") {
-          const quoteX = marginLeft + 6;
-          const quoteW = contentW - 12;
-          needSpace(bodyLeading);
-          pdf.setDrawColor(180, 83, 9);
-          pdf.setLineWidth(0.5);
-          pdf.line(marginLeft + 2, y - 3, marginLeft + 2, y + 5);
-          renderRuns(block.runs, quoteX, quoteW, bodySize - 1, bodyLeading);
-          y += 3;
-          continue;
-        }
-
-        if (block.type === "li") {
-          const bullet = block.ordered ? `${block.index}. ` : "•  ";
-          const liX = marginLeft + 6;
-          pdf.setFont("times", "normal");
-          pdf.setFontSize(bodySize);
-          pdf.text(bullet, marginLeft, y);
-          renderRuns(block.runs, liX, contentW - 6, bodySize, bodyLeading);
-          y += 1;
-          continue;
-        }
-
-        // Paragraph rendering
-        const isFirstParagraph = bi === 0 && block.type === "p";
-        const doIndent = block.type === "p" && block.indent && !isFirstParagraph;
-        renderRuns(
-          block.runs,
-          marginLeft,
-          contentW,
-          bodySize,
-          bodyLeading,
-          doIndent ? indentFirstLine : undefined,
-          isFirstParagraph,
-        );
-        y += paraSpacing;
       }
     }
-    return pageNum;
+    finishWord();
+    if (line.length) finishLine();
+    return lines;
   };
 
-  // Cover
-
-  let coverImgData: string | null = null;
-  if (coverUrl) {
-    try {
-      const resp = await fetch(coverUrl);
-      const blob = await resp.blob();
-      const reader = new FileReader();
-      coverImgData = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    } catch {
-      /* skip */
+  // Let cover artwork keep its aspect ratio, with its own lettering if set.
+  const cover = coverUrl ? art.get(coverUrl) : undefined;
+  const showTitle = !cover || !hideCoverText;
+  const titleSize = bookTitle.length > 60 ? 18 : compact ? 25 : 30;
+  font(titleSize, "bold");
+  const titleLines: string[] = pdf.splitTextToSize(bookTitle, column);
+  font(13, "italic");
+  const nameLines: string[] = author ? pdf.splitTextToSize(author, column) : [];
+  const titleHeight = showTitle
+    ? titleLines.length * titleSize * 0.42 + nameLines.length * 6 + 14
+    : 0;
+  let y = H / 2 - titleHeight / 2;
+  if (cover) {
+    const maxHeight = Math.max(34, H - 19 - titleHeight);
+    const scale = Math.min((W - 14) / cover.width, maxHeight / cover.height);
+    const width = cover.width * scale,
+      height = cover.height * scale;
+    const start = Math.max(8, (H - height - titleHeight) / 2);
+    pdf.addImage(
+      cover.data,
+      cover.type === "png" ? "PNG" : "JPEG",
+      (W - width) / 2,
+      start,
+      width,
+      height,
+      coverUrl!,
+    );
+    y = start + height + 12;
+  } else {
+    pdf.setFillColor("#FBF8F1");
+    pdf.rect(0, 0, W, H, "F");
+    pdf.setDrawColor("#C4AD84");
+    pdf.setLineWidth(0.25);
+    pdf.rect(9, 9, W - 18, H - 18);
+    y = Math.max(38, y);
+    if (excerpt) {
+      font(10, "bold", gold);
+      print(sampleName.toUpperCase(), center, y - 16, "center");
     }
+    y += 6;
   }
-
-  if (coverImgData) {
-    try {
-      const img = new Image();
-      img.src = coverImgData;
-      await new Promise<void>((res, rej) => {
-        img.onload = () => res();
-        img.onerror = rej;
-      });
-      const imgAspect = img.width / img.height;
-      const imgW = contentW;
-      const imgH = imgW / imgAspect;
-      const imgY = (H - imgH) / 2;
-      const ext = coverImgData.includes("image/png") ? "PNG" : "JPEG";
-      pdf.addImage(coverImgData, ext, marginLeft, imgY, imgW, imgH);
-
-      if (!hideCoverText) {
-        pdf.setDrawColor(255);
-        pdf.setFillColor(255, 255, 255);
-        pdf.rect(marginLeft, imgY + imgH - 30, imgW, 30, "F");
-        pdf.setFontSize(24);
-        pdf.setFont("times", "bold");
-        pdf.text(bookTitle, W / 2, imgY + imgH - 18, { align: "center" });
-        pdf.setFontSize(13);
-        pdf.setFont("times", "italic");
-        pdf.text(author, W / 2, imgY + imgH - 8, { align: "center" });
+  if (showTitle) {
+    font(titleSize, "bold");
+    for (const line of titleLines) {
+      if (y > H - 15) {
+        pdf.addPage();
+        y = top;
       }
-    } catch {
-      coverImgData = null;
+      print(line, center, y, "center");
+      y += titleSize * 0.42;
+    }
+    if (y + 9 > H - 9 && nameLines.length) {
+      pdf.addPage();
+      y = top;
+    }
+    if (y < H - 11) rule(y - 1);
+    y += 8;
+    font(13, "italic", grey);
+    for (const line of nameLines) {
+      if (y > H - 12) {
+        pdf.addPage();
+        y = top;
+      }
+      print(line, center, y, "center");
+      y += 6;
     }
   }
 
-  if (!coverImgData) {
-    // Fine press clean layout text-only cover
-    pdf.setFontSize(30);
-    pdf.setFont("times", "bold");
-    const titleLines = pdf.splitTextToSize(bookTitle, contentW - 20);
-    const titleBlockH = titleLines.length * 12;
-    const coverY = (H - titleBlockH) / 2 - 15;
-    pdf.text(titleLines, W / 2, coverY, { align: "center" });
-
-    pdf.setDrawColor(180, 83, 9); // Gold accent line
-    pdf.setLineWidth(0.4);
-    const lineY = coverY + titleBlockH + 6;
-    pdf.line(W / 2 - 20, lineY, W / 2 + 20, lineY);
-
-    pdf.setFontSize(14);
-    pdf.setFont("times", "italic");
-    pdf.setTextColor(80);
-    pdf.text(author, W / 2, lineY + 12, { align: "center" });
-    pdf.setTextColor(0);
-  }
-
-  // 2. Copyright / Imprint Page (Impressum) on page 2
-  pdf.addPage();
-  let copyrightY = H / 2 - 40;
-  pdf.setFont("times", "bold");
-  pdf.setFontSize(14);
-  pdf.text(bookTitle, marginLeft, copyrightY);
-  copyrightY += 10;
-
-  pdf.setFont("times", "normal");
-  pdf.setFontSize(9.5);
-  pdf.setTextColor(80);
-  const copyrightLines = [
-    `© ${new Date().getFullYear()} ${author}. Alle Rechte vorbehalten.`,
-    "",
-    "Dieses Werk, einschließlich aller seiner Teile, ist urheberrechtlich geschützt.",
-    "Jede Verwertung außerhalb der engen Grenzen des Urheberrechtsgesetzes ist",
-    "ohne schriftliche Zustimmung des Autors unzulässig und strafbar.",
-    "",
-    "Erstellt mit Forge Studio.",
-    `Projekt-ID: ${bookId}`,
-    `Sprache: ${language === "de" ? "Deutsch" : "Englisch"}`,
-  ];
-  for (const line of copyrightLines) {
-    pdf.text(line, marginLeft, copyrightY);
-    copyrightY += 6;
-  }
-  pdf.setTextColor(0);
-
-  // Reserve the index, then fill it using the actual page numbers from
-  // one layout pass. Font metrics and images can change chapter lengths.
-  const rowHeight = 8.5;
-  const firstRow = marginTop + 43;
-  const perPage = Math.floor((H - marginBottom - firstRow) / rowHeight) + 1;
-  const indexPages = Math.ceil(chapterContents.length / perPage);
+  const tocStart = pdf.getNumberOfPages() + 1;
+  const rowH = compact ? 10 : 10.5;
+  const firstRow = top + 32;
+  const capacity = Math.floor((bottom - firstRow) / rowH) + 1;
+  const indexPages =
+    chapterContents.length > 1
+      ? Math.ceil(chapterContents.length / capacity)
+      : 0;
   for (let i = 0; i < indexPages; i++) pdf.addPage();
-  pdf.addPage();
-  renderChapters(pdf.getNumberOfPages());
+  const starts: number[] = [];
+  let running = "";
+  const newPage = (opener = false) => {
+    pdf.addPage();
+    const page = pdf.getNumberOfPages();
+    font(9, "normal", grey);
+    print(String(page), center, H - (compact ? 8 : 12), "center");
+    if (!opener) {
+      font(8.7, "italic", grey);
+      print(
+        short(page % 2 ? running : bookTitle, column),
+        center,
+        top - 9,
+        "center",
+      );
+      pdf.setDrawColor("#DFD9CB");
+      pdf.setLineWidth(0.2);
+      pdf.line(left, top - 6, right, top - 6);
+    }
+    y = top;
+  };
 
-  for (const [index, chapter] of chapterContents.entries()) {
-    const row = index % perPage;
-    if (row === 0) {
-      pdf.setPage(3 + Math.floor(index / perPage));
-      pdf.setTextColor(0);
-      pdf.setFont("times", "bold");
-      pdf.setFontSize(18);
-      pdf.text("Inhaltsverzeichnis", W / 2, marginTop + 15, { align: "center" });
-      pdf.setDrawColor(180, 83, 9);
-      pdf.line(W / 2 - 15, marginTop + 25, W / 2 + 15, marginTop + 25);
-      pdf.setFont("times", "normal");
-      pdf.setFontSize(10.5);
+  for (const chapter of chapterContents) {
+    running = chapter.title;
+    newPage(true);
+    starts.push(pdf.getNumberOfPages());
+    y += compact ? 6 : 12;
+    font(10, "bold", gold);
+    print(
+      chapterName.toUpperCase() + "  " + chapter.number,
+      center,
+      y,
+      "center",
+    );
+    y += 11;
+    const cleanTitle = chapter.title
+      .replace(/^(?:Kapitel|Chapter)\s+\d+:\s*/i, "")
+      .trim();
+    font(19, "bold");
+    for (const line of pdf.splitTextToSize(cleanTitle, column - 4)) {
+      if (y > bottom - 25) newPage();
+      font(19, "bold");
+      print(line, center, y, "center");
+      y += 8.5;
     }
-    const y = firstRow + row * rowHeight;
-    const pageNumber = chapterStartPages[index];
-    const pageLabel = String(pageNumber);
-    const pageWidth = pdf.getTextWidth(pageLabel);
-    const title = `Kapitel ${index + 1}: ${chapter.title}`;
-    const lines: string[] = pdf.splitTextToSize(title, contentW - pageWidth - 10);
-    const label = lines.length > 1 ? lines[0] + "…" : title;
-    const width = pdf.getTextWidth(label);
-    const dots = Math.floor((contentW - width - pageWidth - 4) / pdf.getTextWidth("."));
-    pdf.text(label, marginLeft, y);
-    pdf.text(pageLabel, W - marginRight - pageWidth, y);
-    if (dots > 0) {
-      pdf.setTextColor(150);
-      pdf.text(".".repeat(dots), marginLeft + width + 2, y);
-      pdf.setTextColor(0);
+    rule(y);
+    y += compact ? 10 : 14;
+    const blocks = parseHtml(chapter.html);
+    const first = blocks[0];
+    if (
+      first &&
+      (first.type === "h1" || first.type === "h2" || first.type === "h3") &&
+      first.runs
+        .map((r) => r.text)
+        .join("")
+        .trim() === chapter.title.trim()
+    )
+      blocks.shift();
+    for (const block of blocks) {
+      if (block.type === "img") {
+        const image = art.get(block.src)!;
+        const scale = Math.min(
+          column / image.width,
+          (compact ? 72 : 100) / image.height,
+        );
+        const width = image.width * scale,
+          height = image.height * scale;
+        if (y + height > bottom) newPage();
+        pdf.addImage(
+          image.data,
+          image.type === "png" ? "PNG" : "JPEG",
+          (W - width) / 2,
+          y - 2,
+          width,
+          height,
+          block.src,
+        );
+        y += height + 5;
+        continue;
+      }
+      if (block.type === "hr") {
+        if (y + 3 * leading > bottom) newPage();
+        rule(y + 1);
+        y += leading * 2;
+        continue;
+      }
+      const heading =
+        block.type === "h1" || block.type === "h2" || block.type === "h3";
+      const quote = block.type === "quote";
+      const bullet =
+        block.type === "li" ? (block.ordered ? block.index + "." : "•") : "";
+      const inset = quote || bullet ? 7 : 0;
+      const size = heading
+        ? block.type === "h1"
+          ? 16
+          : block.type === "h2"
+            ? 14
+            : 12.5
+        : quote
+          ? bodySize - 0.5
+          : bodySize;
+      const lineH = heading ? size * 0.5 : leading;
+      const runs = heading
+        ? block.runs.map((r) => ({ ...r, bold: true }))
+        : block.runs;
+      const lines = linesFor(runs, size, column - inset - (quote ? inset : 0));
+      if (heading) {
+        if (y + lineH * lines.length + leading * 2 > bottom) newPage();
+        y += 2;
+      }
+      for (const [i, line] of lines.entries()) {
+        const room = Math.floor((bottom - y) / lineH) + 1;
+        const remaining = lines.length - i;
+        if (
+          room < 1 ||
+          (room === 1 &&
+            ((i === 0 && remaining > 1) || (i > 1 && remaining === 2)))
+        )
+          newPage();
+        if (quote) {
+          pdf.setDrawColor("#AB823D");
+          pdf.setLineWidth(0.35);
+          pdf.line(left + 1.5, y - lineH + 1, left + 1.5, y + 1);
+        }
+        if (bullet && i === 0) {
+          font(size, "normal", gold);
+          print(bullet, left + inset - 2, y, "right");
+        }
+        let x = left + inset;
+        for (const part of line) {
+          font(size, part.style, quote ? grey : ink);
+          print(part.text, x, y);
+          x += part.width;
+        }
+        y += lineH;
+      }
+      y += heading ? 2 : bullet ? 1 : compact ? 1.5 : 2;
     }
-    pdf.link(marginLeft, y - 4.5, contentW, 6, { pageNumber });
   }
 
-  // Save PDF
-  const fileName = `${slugify(bookTitle)}.pdf`;
-  pdf.save(fileName);
+  // Fill the reserved index using exactly the page numbers calculated above.
+  if (indexPages)
+    for (const [i, chapter] of chapterContents.entries()) {
+      const row = i % capacity;
+      if (row === 0) {
+        pdf.setPage(tocStart + Math.floor(i / capacity));
+        font(21, "bold");
+        print(german ? "Inhalt" : "Contents", left, top + 8);
+        font(9, "italic", grey);
+        if (excerpt) print(sampleName, right, top + 8, "right");
+        pdf.setLineWidth(0.3);
+        pdf.setDrawColor("#B59563");
+        pdf.line(left, top + 16, right, top + 16);
+      }
+      const rowY = firstRow + row * rowH;
+      font(10, "bold", gold);
+      print(String(chapter.number).padStart(2, "0"), left, rowY);
+      font(11.5);
+      const label = short(chapter.title, column - 28);
+      print(label, left + 12, rowY);
+      font(10.5, "bold");
+      print(String(starts[i]), right, rowY, "right");
+      pdf.setDrawColor("#DFD9CB");
+      pdf.setLineWidth(0.15);
+      pdf.line(left, rowY + 3.8, right, rowY + 3.8);
+      pdf.link(left, rowY - 5, column, 9, { pageNumber: starts[i] });
+    }
+  pdf.save(fileStem(title, language, excerpt) + ".pdf");
 }

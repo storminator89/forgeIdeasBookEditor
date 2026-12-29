@@ -10,6 +10,7 @@ import "../styles/history.css";
 import "../styles/import.css";
 import "../styles/story.css";
 import "../styles/story-map.css";
+import "../styles/edition.css";
 import Header from "@/components/header";
 import WorkspaceShell from "@/components/workspace-shell";
 import Providers from "@/components/providers";

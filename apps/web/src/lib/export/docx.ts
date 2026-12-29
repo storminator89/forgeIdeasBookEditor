@@ -1,71 +1,26 @@
-import { type Manuscript, slugify, resolveUrl } from "./shared";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, PageBreak, ImageRun } from "docx";
+import { type Manuscript, collectArtwork, fileStem } from "./shared";
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  HeadingLevel,
+  AlignmentType,
+  ImageRun,
+} from "docx";
 
-export async function exportBook({ bookTitle, author, chapters: chapterEntries }: Manuscript) {
-  const docxImageCache = new Map<
-    string,
-    { data: ArrayBuffer; width: number; height: number; type: "png" | "jpg" | "gif" }
-  >();
-
-  const loadDocxImage = async (
-    src: string,
-  ): Promise<{ data: ArrayBuffer; width: number; height: number; type: "png" | "jpg" | "gif" } | null> => {
-    try {
-      const response = await fetch(resolveUrl(src));
-      if (!response.ok) return null;
-      let blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        const { naturalWidth: width, naturalHeight: height } = image;
-        // Word cannot read a WebP stream labelled as PNG.
-        if (!["image/png", "image/jpeg", "image/gif"].includes(blob.type)) {
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const context = canvas.getContext("2d");
-          if (!context) return null;
-          context.drawImage(image, 0, 0);
-          blob = await new Promise<Blob>((resolve, reject) =>
-            canvas.toBlob(
-              (value) => (value ? resolve(value) : reject(new Error("PNG conversion failed"))),
-              "image/png",
-            ),
-          );
-        }
-        const type = blob.type === "image/jpeg" ? "jpg" : blob.type === "image/gif" ? "gif" : "png";
-        return { data: await blob.arrayBuffer(), type, width, height };
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    } catch (e) {
-      console.error("Failed to load image for DOCX:", e);
-      return null;
-    }
-  };
-
-  // Preload all images in the book for DOCX
-  const allDocxSrcs = new Set<string>();
-  for (const ch of chapterEntries) {
-    const tmp = document.createElement("div");
-    tmp.innerHTML = ch.content || "";
-    const images = Array.from(tmp.querySelectorAll("img"));
-    for (const img of images) {
-      const src = img.getAttribute("src");
-      if (src) allDocxSrcs.add(src);
-    }
-  }
-
-  await Promise.all(
-    Array.from(allDocxSrcs).map(async (src) => {
-      const data = await loadDocxImage(src);
-      if (data) {
-        docxImageCache.set(src, data);
-      }
-    }),
-  );
+export async function exportBook({
+  bookTitle,
+  author,
+  coverUrl,
+  hideCoverText,
+  language,
+  excerpt = false,
+  chapters: chapterEntries,
+}: Manuscript) {
+  const docxImageCache = await collectArtwork(chapterEntries, coverUrl);
+  const cover = coverUrl ? docxImageCache.get(coverUrl) : undefined;
+  const chapterLabel = language.startsWith("de") ? "Kapitel" : "Chapter";
 
   // HTML parser and converter to docx structures
   const htmlToParagraphs = (html: string): Paragraph[] => {
@@ -80,7 +35,7 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
 
       if (node.nodeType === Node.TEXT_NODE) {
         const text = node.textContent || "";
-        if (text.trim()) {
+        if (text) {
           runs.push(new TextRun({ text, font: "Georgia" }));
         }
       } else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -89,13 +44,19 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
 
         if (tagName === "strong" || tagName === "b") {
           const childText = element.textContent || "";
-          runs.push(new TextRun({ text: childText, bold: true, font: "Georgia" }));
+          runs.push(
+            new TextRun({ text: childText, bold: true, font: "Georgia" }),
+          );
         } else if (tagName === "em" || tagName === "i") {
           const childText = element.textContent || "";
-          runs.push(new TextRun({ text: childText, italics: true, font: "Georgia" }));
+          runs.push(
+            new TextRun({ text: childText, italics: true, font: "Georgia" }),
+          );
         } else if (tagName === "u") {
           const childText = element.textContent || "";
-          runs.push(new TextRun({ text: childText, underline: {}, font: "Georgia" }));
+          runs.push(
+            new TextRun({ text: childText, underline: {}, font: "Georgia" }),
+          );
         } else if (tagName === "br") {
           runs.push(new TextRun({ text: "", break: 1 }));
         } else {
@@ -137,6 +98,11 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
               children: [
                 new ImageRun({
                   data: imgData.data,
+                  altText: {
+                    title: "",
+                    description: imgEl.getAttribute("alt") || "",
+                    name: "Illustration",
+                  },
                   transformation: {
                     width: w,
                     height: h,
@@ -155,7 +121,13 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
         paragraphs.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_1,
-            children: [new TextRun({ text: element.textContent || "", bold: true, font: "Georgia" })],
+            children: [
+              new TextRun({
+                text: element.textContent || "",
+                bold: true,
+                font: "Georgia",
+              }),
+            ],
             spacing: { before: 400, after: 200 },
           }),
         );
@@ -163,7 +135,13 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
         paragraphs.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_2,
-            children: [new TextRun({ text: element.textContent || "", bold: true, font: "Georgia" })],
+            children: [
+              new TextRun({
+                text: element.textContent || "",
+                bold: true,
+                font: "Georgia",
+              }),
+            ],
             spacing: { before: 300, after: 150 },
           }),
         );
@@ -171,7 +149,13 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
         paragraphs.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_3,
-            children: [new TextRun({ text: element.textContent || "", bold: true, font: "Georgia" })],
+            children: [
+              new TextRun({
+                text: element.textContent || "",
+                bold: true,
+                font: "Georgia",
+              }),
+            ],
             spacing: { before: 200, after: 100 },
           }),
         );
@@ -183,7 +167,7 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
               children: runs,
               spacing: { line: 360, after: 0 }, // 1.5 line spacing, 0 margins
               // Suppress indentation on the very first paragraph of the chapter!
-              indent: isFirstParagraph ? undefined : { firstLine: 720 },
+              indent: isFirstParagraph ? undefined : { firstLine: 300 },
             }),
           );
           isFirstParagraph = false;
@@ -191,7 +175,13 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
       } else if (tagName === "blockquote") {
         paragraphs.push(
           new Paragraph({
-            children: [new TextRun({ text: element.textContent || "", italics: true, font: "Georgia" })],
+            children: [
+              new TextRun({
+                text: element.textContent || "",
+                italics: true,
+                font: "Georgia",
+              }),
+            ],
             spacing: { before: 200, after: 200 },
             indent: { left: 720, right: 720 },
           }),
@@ -202,7 +192,12 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
           const prefix = tagName === "ol" ? `${index + 1}. ` : "• ";
           paragraphs.push(
             new Paragraph({
-              children: [new TextRun({ text: prefix + (li.textContent || ""), font: "Georgia" })],
+              children: [
+                new TextRun({
+                  text: prefix + (li.textContent || ""),
+                  font: "Georgia",
+                }),
+              ],
               indent: { left: 720 },
               spacing: { after: 100 },
             }),
@@ -228,7 +223,9 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
     if (paragraphs.length === 0 && tempDiv.textContent?.trim()) {
       paragraphs.push(
         new Paragraph({
-          children: [new TextRun({ text: tempDiv.textContent, font: "Georgia" })],
+          children: [
+            new TextRun({ text: tempDiv.textContent, font: "Georgia" }),
+          ],
           spacing: { after: 200 },
         }),
       );
@@ -239,36 +236,69 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
 
   const children: Paragraph[] = [];
 
-  // Modern minimalist deluxe Title Page
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 3000 },
-      children: [
-        new TextRun({
-          text: bookTitle,
-          bold: true,
-          size: 64, // 32pt
-          font: "Georgia",
+  // Keep the entire cover inside a single printable page. A designed cover
+  // with its own lettering should never be overprinted with a second title.
+  if (cover) {
+    const fit = Math.min(
+      570 / cover.width,
+      (hideCoverText ? 850 : 520) / cover.height,
+    );
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: hideCoverText ? 200 : 130, after: 120 },
+        children: [
+          new ImageRun({
+            data: cover.data,
+            type: cover.type,
+            altText: {
+              name: "Cover",
+              description: bookTitle,
+              title: bookTitle,
+            },
+            transformation: {
+              width: Math.round(cover.width * fit),
+              height: Math.round(cover.height * fit),
+            },
+          }),
+        ],
+      }),
+    );
+  }
+  if (!cover || !hideCoverText) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        heading: HeadingLevel.TITLE,
+        spacing: { before: cover ? 400 : 3700 },
+        children: [
+          new TextRun({
+            text: bookTitle,
+            bold: true,
+            size: bookTitle.length > 58 ? 40 : 52,
+            color: "16283C",
+            font: "Georgia",
+          }),
+        ],
+      }),
+    );
+    if (author)
+      children.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 300 },
+          children: [
+            new TextRun({
+              text: author,
+              size: 28,
+              italics: true,
+              color: "4B5968",
+              font: "Georgia",
+            }),
+          ],
         }),
-      ],
-    }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 600 },
-      children: [
-        new TextRun({
-          text: author,
-          size: 28, // 14pt
-          italics: true,
-          font: "Georgia",
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [new PageBreak()],
-    }),
-  );
+      );
+  }
 
   // Add chapters
   for (let i = 0; i < chapterEntries.length; i++) {
@@ -276,26 +306,29 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
 
     children.push(
       new Paragraph({
-        heading: HeadingLevel.HEADING_1,
+        pageBreakBefore: true,
+        keepNext: true,
         alignment: AlignmentType.CENTER,
-        spacing: { before: 600, after: 200 },
+        spacing: { before: 660, after: 140 },
         children: [
           new TextRun({
-            text: `Kapitel ${i + 1}`,
-            size: 24, // 12pt
+            text: `${chapterLabel.toLocaleUpperCase()}  ${chapter.number ?? i + 1}`,
+            color: "845C27",
+            size: 20,
             font: "Georgia",
             bold: true,
           }),
         ],
       }),
       new Paragraph({
-        heading: HeadingLevel.HEADING_2,
+        heading: HeadingLevel.HEADING_1,
         alignment: AlignmentType.CENTER,
-        spacing: { after: 600 },
+        spacing: { before: 0, after: 520 },
         children: [
           new TextRun({
             text: chapter.title,
             bold: true,
+            color: "16283C",
             size: 36, // 18pt
             font: "Georgia",
           }),
@@ -303,23 +336,31 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
       }),
     );
 
-    const contentParagraphs = htmlToParagraphs(chapter.content || "");
+    const markup = document.createElement("template");
+    markup.innerHTML = chapter.content;
+    const heading = markup.content.firstElementChild;
+    if (
+      heading?.matches("h1,h2,h3") &&
+      heading.textContent?.trim() === chapter.title.trim()
+    )
+      heading.remove();
+    const contentParagraphs = htmlToParagraphs(markup.innerHTML);
     children.push(...contentParagraphs);
-
-    if (i < chapterEntries.length - 1) {
-      children.push(
-        new Paragraph({
-          children: [new PageBreak()],
-        }),
-      );
-    }
   }
 
   // Create document with default styles set globally
   const doc = new Document({
     creator: author,
     title: bookTitle,
-    description: `${bookTitle} by ${author}`,
+    description: author ? `${bookTitle} · ${author}` : bookTitle,
+    styles: {
+      default: {
+        document: {
+          run: { font: "Georgia", size: 23, color: "202D3B" },
+          paragraph: { widowControl: true },
+        },
+      },
+    },
     sections: [
       {
         properties: {},
@@ -329,7 +370,7 @@ export async function exportBook({ bookTitle, author, chapters: chapterEntries }
   });
 
   const blob = await Packer.toBlob(doc);
-  const fileName = `${slugify(bookTitle)}.docx`;
+  const fileName = `${fileStem(bookTitle, language, excerpt)}.docx`;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

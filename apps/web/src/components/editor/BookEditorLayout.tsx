@@ -959,7 +959,7 @@ export default function BookEditorLayout({ book: initialBook, initialTab }: Prop
                   bookId={book.id}
                   bookTitle={book.title}
                   genre={book.genre}
-                  author={book.author || t({ de: "Autor", en: "Author" })}
+                  author={book.author ?? ""}
                   language={book.language}
                   coverUrl={book.coverUrl}
                   hideCoverText={book.hideCoverText}

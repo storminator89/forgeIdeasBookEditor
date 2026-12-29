@@ -16,6 +16,7 @@ import {
     Download,
     Book,
     FileText,
+    BookOpenCheck,
     ChevronDown,
     X,
 } from "lucide-react";
@@ -27,8 +28,10 @@ import {
     DropdownMenuTrigger,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { prepareChapter } from "@/lib/export/shared";
+import EditionDialog from "./EditionDialog";
+import { prepareChapter, MissingArtwork, MissingGlyph } from "@/lib/export/shared";
 import { toast } from "sonner";
 import { useI18n } from "@/components/locale-provider";
 import type { Manuscript } from "@/lib/export/shared";
@@ -62,7 +65,7 @@ export default function BookPreview({
     bookId,
     bookTitle,
     genre,
-    author = "Autor",
+    author = "",
     language = "de",
     coverUrl,
     hideCoverText = false,
@@ -80,6 +83,7 @@ export default function BookPreview({
     const [attempt, setAttempt] = useState(0);
     const [isLoading, setLoading] = useState(true);
     const [format, setFormat] = useState<keyof typeof exporters | null>(null);
+    const [excerptOpen, setExcerptOpen] = useState(false);
     const isExporting = format === "pdf";
     const [preferredView, setViewMode] = useState<"single" | "book">("book");
     const [wide, setWide] = useState(false);
@@ -328,24 +332,28 @@ export default function BookPreview({
         window.addEventListener("keydown", navigate);
         return () => window.removeEventListener("keydown", navigate);
     });
-    const download = async (target: keyof typeof exporters) => {
-        if (format || !chapters.length) return;
+    const fullBook: Manuscript = { bookTitle, author, language, coverUrl, hideCoverText, chapters };
+    const download = async (target: keyof typeof exporters, manuscript = fullBook) => {
+        if (format || !manuscript.chapters.length) return;
         setFormat(target);
         try {
             const { exportBook } = await exporters[target]();
-            const manuscript: Manuscript = {
-                bookId,
-                bookTitle,
-                author,
-                language,
-                coverUrl,
-                hideCoverText,
-                chapters,
-            };
             await exportBook(manuscript);
+            return null;
         } catch (error) {
-            console.error("Export failed", error);
-            toast.error(t({ de: "Export fehlgeschlagen.", en: "Export failed." }));
+            const reason = error instanceof MissingArtwork
+                ? t({
+                    de: "Ein Bild fehlt oder ist extern verlinkt. Prüfe die Bilder oder erstelle eine Leseprobe ohne Bilder.",
+                    en: "An image is missing or external. Check the artwork or make a sample without images.",
+                })
+                : error instanceof MissingGlyph
+                  ? t({
+                      de: "Die PDF-Schrift unterstützt „" + error.message + "“ nicht. Wähle EPUB oder DOCX.",
+                      en: "The PDF typeface cannot display “" + error.message + "”. Choose EPUB or DOCX.",
+                  })
+                  : t({ de: "Export fehlgeschlagen.", en: "Export failed." });
+            if (!manuscript.excerpt) toast.error(reason);
+            return reason;
         } finally {
             setFormat(null);
         }
@@ -466,6 +474,11 @@ export default function BookPreview({
                             <DropdownMenuItem onClick={() => download("docx")} className="cursor-pointer">
                                 <FileText className="h-4 w-4 mr-2" />
                                 DOCX
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => setExcerptOpen(true)} className="cursor-pointer">
+                                <BookOpenCheck className="h-4 w-4 mr-2" />
+                                {t({ de: "Leseprobe gestalten", en: "Create a sample" })}
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -657,6 +670,14 @@ export default function BookPreview({
     return (
         <>
             {listening.element}
+            {excerptOpen && (
+                <EditionDialog
+                    source={fullBook}
+                    busy={!!format}
+                    download={download}
+                    close={() => setExcerptOpen(false)}
+                />
+            )}
             {isFullscreen ? createPortal(preview, document.body) : preview}
         </>
     );

@@ -221,6 +221,8 @@ Im Editor prüfst du eine KI-Antwort vor dem Einfügen. Ändert sich der Text w�
 
 Die Buchvorschau lädt einen gemeinsamen Stand für PDF, EPUB und DOCX. Öffne sie nach Änderungen in einem anderen Tab erneut, um den aktuellen Stand zu exportieren.
 
+Unter **Vorschau → Export → Leseprobe gestalten** wählst du Kapitel, Titel, Name und Bilder für eine einzelne Datei. Der Export unterstützt PDF in A5 oder A4, EPUB und DOCX. Die für den PDF-Satz mitgelieferten Schriften [Source Serif 4](https://github.com/adobe-fonts/source-serif/tree/release/TTF) stehen unter der [SIL Open Font License](apps/web/public/atelier/SourceSerif4-OFL.txt).
+
 ## Desktop und Docker
 
 Die installierte Desktop-App nutzt standardmäßig `127.0.0.1:3000`. Bei einem Portkonflikt kann `PORT` geändert werden. Lokale Entwürfe sind an die jeweilige Browser-Origin gebunden. Die Desktop-App speichert Datenbank, Uploads und Schlüssel im Electron-Benutzerverzeichnis. Beim ersten Start kopiert sie eine leere Datenbank aus dem Build. Das vorhandene Benutzerverzeichnis bleibt bei Updates erhalten. Für Backups die App schließen und das gesamte Verzeichnis einschließlich `.env` sichern.

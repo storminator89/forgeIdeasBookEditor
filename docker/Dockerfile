@@ -30,7 +30,7 @@ COPY --from=builder --chown=1001:1001 /app/data/dev.db ./empty.db
 COPY --chmod=755 docker/entrypoint.sh ./entrypoint.sh
 
 # Keep the original volume locations and UID for existing installations.
-RUN chmod 644 /app/apps/web/public/atelier/*.webp /app/apps/web/public/atelier/*.mp3 && \
+RUN chmod 644 /app/apps/web/public/atelier/*.webp /app/apps/web/public/atelier/*.mp3 /app/apps/web/public/atelier/SourceSerif4-* && \
     mkdir -p /app/data /app/public/uploads && chown -R 1001:1001 /app/data /app/public/uploads
 USER 1001:1001
 EXPOSE 3000

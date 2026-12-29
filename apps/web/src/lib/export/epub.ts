@@ -1,4 +1,10 @@
-import { type Manuscript, slugify, resolveUrl } from "./shared";
+import {
+  type Manuscript,
+  fileStem,
+  readArtwork,
+  MissingArtwork,
+  slugify,
+} from "./shared";
 import JSZip from "jszip";
 const escapeXml = (value: string) =>
   value
@@ -8,36 +14,8 @@ const escapeXml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 
-const getMediaType = (contentType: string | null, src: string) => {
-  if (contentType && contentType.includes("/")) {
-    return contentType.split(";")[0];
-  }
-
-  const lowered = src.toLowerCase().split("?")[0];
-  if (lowered.endsWith(".png")) return "image/png";
-  if (lowered.endsWith(".gif")) return "image/gif";
-  if (lowered.endsWith(".webp")) return "image/webp";
-  if (lowered.endsWith(".svg")) return "image/svg+xml";
-  return "image/jpeg";
-};
-
-const getExtension = (mediaType: string, src: string) => {
-  if (mediaType.includes("png")) return ".png";
-  if (mediaType.includes("gif")) return ".gif";
-  if (mediaType.includes("webp")) return ".webp";
-  if (mediaType.includes("svg")) return ".svg";
-  if (mediaType.includes("jpeg")) return ".jpg";
-  if (mediaType.includes("jpg")) return ".jpg";
-
-  const match = src
-    .toLowerCase()
-    .split("?")[0]
-    .match(/\.[a-z0-9]+$/);
-  return match ? match[0] : ".jpg";
-};
-
 export async function exportBook({
-  bookId,
+  excerpt = false,
   bookTitle,
   author,
   language,
@@ -45,7 +23,17 @@ export async function exportBook({
   hideCoverText,
   chapters: chapterEntries,
 }: Manuscript) {
-  type ImageAsset = { id: string; href: string; mediaType: string; data: ArrayBuffer };
+  // A published edition gets its own identifier. Never reveal the authoring database ID.
+  const editionId = "urn:uuid:" + crypto.randomUUID();
+  const german = language.startsWith("de");
+  const chapterLabel = german ? "Kapitel" : "Chapter";
+  const contentsLabel = german ? "Inhalt" : "Contents";
+  type ImageAsset = {
+    id: string;
+    href: string;
+    mediaType: string;
+    data: ArrayBuffer;
+  };
   const imageAssets: ImageAsset[] = [];
   const imageBySrc = new Map<string, ImageAsset>();
 
@@ -53,37 +41,19 @@ export async function exportBook({
     src: string,
     nameHint: string,
     idOverride?: string,
-  ): Promise<ImageAsset | null> => {
-    if (!src) return null;
-
-    const resolved = resolveUrl(src);
-    const existing = imageBySrc.get(resolved);
+  ): Promise<ImageAsset> => {
+    const existing = imageBySrc.get(src);
     if (existing) return existing;
-
-    try {
-      const response = await fetch(resolved);
-      if (!response.ok) return null;
-
-      const blob = await response.blob();
-      const mediaType = getMediaType(blob.type || response.headers.get("content-type"), resolved);
-      const extension = getExtension(mediaType, resolved);
-      const safeName = slugify(nameHint) || `image-${imageAssets.length + 1}`;
-      const href = `images/${safeName}${extension}`;
-      const data = await blob.arrayBuffer();
-      const asset = {
-        id: idOverride ?? `img-${imageAssets.length + 1}`,
-        href,
-        mediaType,
-        data,
-      };
-
-      imageAssets.push(asset);
-      imageBySrc.set(resolved, asset);
-      return asset;
-    } catch (error) {
-      console.error("Failed to fetch image for EPUB:", error);
-      return null;
-    }
+    const image = await readArtwork(src);
+    const asset = {
+      id: idOverride ?? `img-${imageAssets.length + 1}`,
+      href: `images/${slugify(nameHint)}.${image.type}`,
+      mediaType: image.type === "jpg" ? "image/jpeg" : "image/png",
+      data: image.data.buffer,
+    };
+    imageAssets.push(asset);
+    imageBySrc.set(src, asset);
+    return asset;
   };
 
   const processHtml = async (html: string, chapterIndex: number) => {
@@ -98,12 +68,14 @@ export async function exportBook({
     for (let imgIndex = 0; imgIndex < images.length; imgIndex += 1) {
       const img = images[imgIndex];
       const src = img.getAttribute("src");
-      if (!src) continue;
+      if (!src) throw new MissingArtwork();
 
-      const asset = await registerImage(src, `chapter-${chapterIndex + 1}-img-${imgIndex + 1}`);
-      if (asset) {
-        img.setAttribute("src", asset.href);
-      }
+      const asset = await registerImage(
+        src,
+        `chapter-${chapterIndex + 1}-img-${imgIndex + 1}`,
+      );
+      img.setAttribute("src", asset.href);
+      if (!img.hasAttribute("alt")) img.setAttribute("alt", "");
     }
 
     const heading = doc.body.firstElementChild;
@@ -152,6 +124,23 @@ export async function exportBook({
       const element = node as Element;
       const tagName = element.tagName.toLowerCase();
       const attributes = Array.from(element.attributes)
+        .filter(
+          ({ name, value }) =>
+            [
+              "alt",
+              "class",
+              "lang",
+              "dir",
+              "start",
+              "colspan",
+              "rowspan",
+            ].includes(name) ||
+            (name === "src" && tagName === "img") ||
+            (!excerpt &&
+              tagName === "a" &&
+              name === "href" &&
+              /^https?:\/\//i.test(value)),
+        )
         .map((attr) => ` ${attr.name}="${escapeXml(attr.value)}"`)
         .join("");
 
@@ -159,7 +148,9 @@ export async function exportBook({
         return `<${tagName}${attributes} />`;
       }
 
-      const children = Array.from(element.childNodes).map(serializeNode).join("");
+      const children = Array.from(element.childNodes)
+        .map(serializeNode)
+        .join("");
 
       return `<${tagName}${attributes}>${children}</${tagName}>`;
     };
@@ -282,13 +273,19 @@ export async function exportBook({
 
   oebps.file("styles.css", epubStyles);
 
-  const coverAsset = coverUrl ? await registerImage(coverUrl, "cover", "cover-image") : null;
+  const coverAsset = coverUrl
+    ? await registerImage(coverUrl, "cover", "cover-image")
+    : null;
 
   const chapterFiles: { id: string; href: string; title: string }[] = [];
 
   for (let index = 0; index < chapterEntries.length; index += 1) {
     const chapter = chapterEntries[index];
-    const chapterTitle = chapter.title?.trim() || `Kapitel ${index + 1}`;
+    const number = chapter.number ?? index + 1;
+    const label = `${chapterLabel} ${number}`;
+    const chapterTitle = chapter.title?.trim()
+      ? (excerpt ? label + " · " : "") + chapter.title.trim()
+      : label;
     const bodyHtml = await processHtml(chapter.content || "", index);
     const chapterFile = `chapter-${index + 1}.xhtml`;
     const chapterXhtml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -325,7 +322,7 @@ export async function exportBook({
 
   const coverBody = coverAsset
     ? `<div class="cover-image">
-      <img src="${coverAsset.href}" alt="Cover"/>
+      <img src="${coverAsset.href}" alt="${escapeXml(titleText)}"/>
     </div>${hideCoverText ? "" : coverTextBlock}`
     : coverTextBlock;
 
@@ -345,19 +342,22 @@ export async function exportBook({
 
   const navItems = [
     `<li><a href="cover.xhtml">Cover</a></li>`,
-    ...chapterFiles.map((chapter) => `<li><a href="${chapter.href}">${escapeXml(chapter.title)}</a></li>`),
+    ...chapterFiles.map(
+      (chapter) =>
+        `<li><a href="${chapter.href}">${escapeXml(chapter.title)}</a></li>`,
+    ),
   ].join("");
 
   const navXhtml = `<?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE html>
     <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${escapeXml(languageTag)}">
     <head>
-      <title>Inhalt</title>
+      <title>${contentsLabel}</title>
       <link rel="stylesheet" type="text/css" href="styles.css"/>
     </head>
     <body>
       <nav epub:type="toc" id="toc">
-        <h1>Inhalt</h1>
+        <h1>${contentsLabel}</h1>
         <ol>
           ${navItems}
         </ol>
@@ -387,7 +387,7 @@ export async function exportBook({
   const tocNcx = `<?xml version="1.0" encoding="UTF-8"?>
     <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
       <head>
-        <meta name="dtb:uid" content="${escapeXml(bookId)}"/>
+        <meta name="dtb:uid" content="${escapeXml(editionId)}"/>
         <meta name="dtb:depth" content="1"/>
         <meta name="dtb:totalPageCount" content="0"/>
         <meta name="dtb:maxPageNumber" content="0"/>
@@ -424,7 +424,9 @@ export async function exportBook({
 
   for (const asset of imageAssets) {
     if (coverAsset && asset.id === coverAsset.id) continue;
-    manifestEntries.push(`<item id="${asset.id}" href="${asset.href}" media-type="${asset.mediaType}"/>`);
+    manifestEntries.push(
+      `<item id="${asset.id}" href="${asset.href}" media-type="${asset.mediaType}"/>`,
+    );
   }
 
   const spineEntries = [
@@ -433,9 +435,13 @@ export async function exportBook({
     ...chapterFiles.map((chapter) => `<itemref idref="${chapter.id}"/>`),
   ];
 
-  const metadataCreator = authorText ? `<dc:creator>${escapeXml(authorText)}</dc:creator>` : "";
+  const metadataCreator = authorText
+    ? `<dc:creator>${escapeXml(authorText)}</dc:creator>`
+    : "";
   const modified = new Date().toISOString().split(".")[0] + "Z";
-  const coverMeta = coverAsset ? `<meta name="cover" content="cover-image"/>` : "";
+  const coverMeta = coverAsset
+    ? `<meta name="cover" content="cover-image"/>`
+    : "";
 
   const contentOpf = `<?xml version="1.0" encoding="UTF-8"?>
     <package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0">
@@ -443,7 +449,7 @@ export async function exportBook({
         <dc:title>${escapeXml(titleText)}</dc:title>
         ${metadataCreator}
         <dc:language>${escapeXml(languageTag)}</dc:language>
-        <dc:identifier id="bookid">${escapeXml(bookId)}</dc:identifier>
+        <dc:identifier id="bookid">${escapeXml(editionId)}</dc:identifier>
         <meta property="dcterms:modified">${escapeXml(modified)}</meta>
         ${coverMeta}
       </metadata>
@@ -457,8 +463,11 @@ export async function exportBook({
 
   oebps.file("content.opf", contentOpf);
 
-  const epubBlob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-  const fileName = `${slugify(titleText)}.epub`;
+  const epubBlob = await zip.generateAsync({
+    type: "blob",
+    compression: "DEFLATE",
+  });
+  const fileName = `${fileStem(titleText, language, excerpt)}.epub`;
   const url = URL.createObjectURL(epubBlob);
   const link = document.createElement("a");
   link.href = url;

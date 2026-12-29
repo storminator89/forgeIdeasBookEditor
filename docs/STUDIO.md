@@ -226,6 +226,14 @@ Die ZIP-Datei ist **unverschlüsselt**. Sie enthält auch private Notizen, verwo
 
 Es gelten Grenzen von 96 MB für das ZIP, 12 MB für das Projektverzeichnis in der ZIP-Datei, 5.000 Ständen und 1.000 Medien. Bei umfangreichen lokalen Bibliotheken empfiehlt sich zusätzlich die folgende vollständige Dateisicherung.
 
+### Eine Leseprobe gestalten
+
+Öffne **Vorschau → Export → Leseprobe gestalten**. Forge wählt Kapitel mit Text oder Bildern vor. Du kannst einzelne Kapitel abwählen. Die Kapitelnummern bleiben erhalten. Die Angaben zu Titel und Name gelten nur für die Datei. Lass den Namen für eine anonyme Fassung leer und prüfe auch den Text und die Bilder auf persönliche Angaben. Schrift im Cover ist Teil des Bildes. Du kannst das Cover und die Illustrationen getrennt weglassen.
+
+Wähle **PDF · A5** zum Lesen, **PDF · A4** für ein Manuskript, **EPUB** für den E-Reader oder **DOCX** zum Kommentieren. Notizen, Versionsverlauf und interne Projektkennung bleiben im Studio. Die Datei wird lokal erstellt. Du entscheidest selbst, wem du sie schickst.
+
+![Drei Kapitel als Leseprobe mit eigenem Namen und Cover auswählen](screenshots/excerpt-desktop.webp)
+
 ### Die lokale Installation sichern
 
 Schließe die App oder stoppe den Server vor einer Dateikopie. Sichere die Daten an einem geschützten Ort.

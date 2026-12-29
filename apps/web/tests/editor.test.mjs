@@ -1078,3 +1078,33 @@ test("the New chapter button opens one writable sheet with private, optional sta
   await chapterStart(page);
   assert.deepEqual(errors, []);
 });
+
+test("a sample keeps its own byline and omits unselected and unwritten chapters", async (t) => {
+  const { default: JSZip } = await import("jszip");
+  const { page, path } = await openEditor(t, "<p>Das geheime Ende.</p>");
+  await create(path + "/chapters", { title: "Der Brief", content: "<p>Post aus Łódź.</p>" });
+  await create(path + "/chapters", { title: "Offener Entwurf", content: "" });
+  await page.goto(path + "?tab=preview");
+  await page.getByText("Export", { exact: true }).first().click();
+  await page.getByRole("menuitem", { name: /Leseprobe gestalten/ }).click();
+  const dialog = page.locator(".edition-dialog");
+  await dialog.waitFor();
+  assert.equal(await dialog.locator(".edition-list input:checked").count(), 2);
+  await dialog.locator(".edition-list input").first().uncheck();
+  await dialog.getByLabel("Titel der Leseprobe").fill("Die Flut");
+  await dialog.getByLabel("Name im Buch").fill("Klara Weiß");
+  await dialog.locator(".edition-types label").filter({ hasText: "DOCX" }).click();
+  const waiting = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "DOCX herunterladen" }).click();
+  const file = await waiting;
+  assert.match(file.suggestedFilename(), /Leseprobe\.docx$/);
+  const chunks = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+  const zip = await JSZip.loadAsync(Buffer.concat(chunks));
+  const xml = await zip.file("word/document.xml").async("string");
+  assert.match(xml, /Die Flut/);
+  assert.match(xml, /Klara Weiß/);
+  assert.match(xml, /Post aus Łódź/);
+  assert.doesNotMatch(xml, /geheime Ende|Offener Entwurf|Testroman/);
+  assert.equal((await api(path)).title, "Testroman");
+});

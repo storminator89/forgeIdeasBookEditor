@@ -57,6 +57,7 @@ Die Auswahl folgt den Aufgaben, bei denen ein Fehler im Roman später viel Arbei
 | Papyrus | In **Lektorat → Rhythmus** dicht aufeinanderfolgende lange Sätze erkennen, eine Passage markieren und probehören. | Satzlänge und Füllwörter sind lokale Hinweise. Eine umfassende deutsche Grammatik- und Rechtschreibprüfung bleibt offen. |
 | NovelAI und ElevenLabs Studio | Ein Referenzporträt mit einer Szene kombinieren. Aussprache und Stimmprofil für die Figur festlegen, einen kurzen Abschnitt vorhören und eine Szene auf mehrere Sprecher aufteilen. | Ähnlichkeit, Sprachqualität und Worttreue hängen vom Modell ab. Ein Tonstudio mit schnittgenauer Montage und einzelnen Takes bleibt ein eigenes Produkt. |
 | Dabble und Reedsy | Eine Lesekopie laden, die kommentierte Word-Datei lokal öffnen und an die richtige Stelle springen. Den Kommentar als Notiz sichern oder als Frage an Muse verwenden. | Es gibt keine automatische Übernahme von Änderungen, keine Konten für Testlesende und keine gemeinsame Live-Sitzung. |
+| Vellum | Unter **Vorschau → Export → Leseprobe gestalten** die fertigen Kapitel auswählen, die Titelseite anpassen und ein illustriertes A5-PDF, A4-Manuskript, EPUB oder Word-Dokument erzeugen. | Vorgaben konkreter Druckereien zu Beschnitt und Bindung prüft Forge bisher nicht. |
 
 [Direkt zur Bedienung mit Screenshots](STUDIO.md)
 
